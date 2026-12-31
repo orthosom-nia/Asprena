@@ -9,13 +9,46 @@ use asprena_gui::{button, label, xy, Part, PushButton, Rect, Scroll, Shape, Stro
 
 use super::icons;
 use super::parts::{self, card, hint, plain_toggle};
-use crate::state::{AppState, UiAction};
+use crate::state::{AppState, SettingsTab, UiAction, UpdateUi};
 
-/// At the top of every settings tab: the notice for a copy that is not installed.
+/// At the top of every settings tab: the notice for a copy that is not installed, and that a
+/// new version is out.
 pub fn notice(p: &mut Part, state: &mut AppState, theme: &Theme) {
-    if state.install.offer && !state.install.later {
+    if state.install.offer && !state.cfg.install_notice_closed {
         banner(p, state, theme);
     }
+    if crate::update::enabled() {
+        update_banner(p, state, theme);
+    }
+}
+
+fn update_banner(p: &mut Part, state: &mut AppState, theme: &Theme) {
+    let (words, version) = match &state.update {
+        UpdateUi::Found(v) => ("update.found", v.clone()),
+        UpdateUi::Ready(v) => ("update.ready", v.clone()),
+        _ => return,
+    };
+    if state.update_later.as_ref() == Some(&version) {
+        return;
+    }
+    card(p, theme, |p| {
+        label(p, Style::size(14.0).color(parts::warning(theme, 1.0)).of(state.t("install.ask_update")));
+        p.space(2.0);
+        hint(p, &state.t(words).replace("{}", &version), theme);
+        p.space(4.0);
+        p.row(|p| {
+            if button(p, state.t("update.install")).clicked {
+                state.push_action(UiAction::InstallUpdate);
+                // How it goes is shown there.
+                state.settings_tab = SettingsTab::About;
+                state.changelog_open = false;
+            }
+            if button(p, state.t("install.later")).clicked {
+                state.update_later = Some(version);
+            }
+        });
+    });
+    p.space(8.0);
 }
 
 fn banner(p: &mut Part, state: &mut AppState, theme: &Theme) {
@@ -26,8 +59,8 @@ fn banner(p: &mut Part, state: &mut AppState, theme: &Theme) {
         p.space(4.0);
         p.row(|p| {
             open_button(p, state);
-            if button(p, state.t("install.later")).clicked {
-                state.push_action(UiAction::InstallLater);
+            if button(p, state.t("install.never")).clicked {
+                state.push_action(UiAction::CloseInstallNotice);
             }
         });
     });

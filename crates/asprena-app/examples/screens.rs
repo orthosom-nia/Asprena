@@ -233,12 +233,19 @@ fn cases() -> Vec<Case> {
         }),
         settings("settings-not-installed-ja", |s| {
             s.set_language(Language::Ja);
-            s.install = InstallUi { admin_allowed: false, offer: true, later: true, ..Default::default() };
+            s.install = InstallUi { admin_allowed: false, offer: true, ..Default::default() };
+            s.cfg.install_notice_closed = true;
+        }),
+        settings("settings-notices-ja", |s| {
+            s.set_language(Language::Ja);
+            s.install = InstallUi { admin_allowed: false, offer: true, ..Default::default() };
+            s.update = UpdateUi::Found("0.2.0-beta.1".into());
         }),
         settings("settings-about-not-installed-ja", |s| {
             s.set_language(Language::Ja);
             s.settings_tab = SettingsTab::About;
-            s.install = InstallUi { admin_allowed: false, offer: true, later: true, ..Default::default() };
+            s.install = InstallUi { admin_allowed: false, offer: true, ..Default::default() };
+            s.cfg.install_notice_closed = true;
         }),
         Case { size: (1120, 1300), ..settings("settings-appearance", |s| s.settings_tab = SettingsTab::Appearance) },
         Case {

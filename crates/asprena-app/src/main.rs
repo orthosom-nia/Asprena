@@ -248,8 +248,8 @@ fn run_windows() -> anyhow::Result<()> {
         }
     }
     // A downloaded copy started by hand that got this far offers to install:
-    // its window opens even with SteamVR running.
-    let show_window = show_window || (manual && !started_by_copy && kind.offers_install());
+    // its window opens even with SteamVR running (not once the notice was put away).
+    let show_window = show_window || (manual && !started_by_copy && kind.offers_install() && !store.config.install_notice_closed);
     // One Asprena per config folder: a second start shows the running one.
     // The elevated copy started by a restart waits for the old one to exit.
     let _instance = take_instance();

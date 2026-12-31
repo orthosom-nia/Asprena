@@ -970,6 +970,8 @@ pub struct Config {
     pub performance: PerformanceConfig,
     pub plugins: PluginsConfig,
     pub tutorial_done: bool,
+    /// The notice of a copy that is not installed was put away, for good.
+    pub install_notice_closed: bool,
     /// The version whose changes were shown last.
     pub changelog_seen: String,
     pub last_hmd_transform: Option<[f32; 12]>,
@@ -1013,6 +1015,7 @@ impl Default for Config {
             performance: PerformanceConfig::default(),
             plugins: PluginsConfig::default(),
             tutorial_done: false,
+            install_notice_closed: false,
             changelog_seen: String::new(),
             last_hmd_transform: None,
             deck_anchor: None,
@@ -1678,7 +1681,7 @@ fn salvage_config(table: &toml::Table, version: u32) -> (Config, Vec<String>) {
     cfg.version = version;
     salvage_fields!(
         cfg, table, "", &mut dropped,
-        active_profile, tutorial_done, changelog_seen, last_hmd_transform, deck_anchor,
+        active_profile, tutorial_done, install_notice_closed, changelog_seen, last_hmd_transform, deck_anchor,
         keyboard_pose, settings_width_m, keyboard_open
     );
     if let Some(section) = section_table(table, "general", None, "", &mut dropped) {

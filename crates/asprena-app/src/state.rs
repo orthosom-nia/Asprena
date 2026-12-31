@@ -119,8 +119,8 @@ pub enum UiAction {
     CheckUpdate,
     /// Puts in the downloaded update.
     InstallUpdate,
-    /// Puts the "not installed" notice away until the next start.
-    InstallLater,
+    /// Puts the "not installed" notice away for good.
+    CloseInstallNotice,
     ToggleSettings,
     ToggleKeyboard,
     ToggleDeck,
@@ -574,6 +574,8 @@ pub struct AppState {
     pub accent_polled: Option<Instant>,
     pub install: InstallUi,
     pub update: UpdateUi,
+    /// The notice of this version was put away for this run.
+    pub update_later: Option<String>,
 }
 
 /// Where updating stands (update.rs), shown on the About tab.
@@ -614,8 +616,6 @@ pub struct InstallUi {
     pub plugins: Vec<(&'static str, &'static str, bool)>,
     /// `plugins` beside this exe holds something else (it is not installed).
     pub local_plugins: bool,
-    /// The notice was put away for this run.
-    pub later: bool,
     /// Waiting for UAC and the installer.
     pub busy: bool,
     /// Installed: the screen says so and waits for "restart".
@@ -634,7 +634,6 @@ impl Default for InstallUi {
             page: None,
             plugins: Vec::new(),
             local_plugins: false,
-            later: false,
             busy: false,
             done: false,
             error: None,
@@ -727,6 +726,7 @@ impl AppState {
             accent_polled: None,
             install: InstallUi::default(),
             update: UpdateUi::Off,
+            update_later: None,
         };
         if !state.cfg.tutorial_done {
             state.tutorial.active = true;

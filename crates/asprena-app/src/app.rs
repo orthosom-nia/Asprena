@@ -1688,16 +1688,18 @@ impl App {
             UiAction::ResetConfig => {
                 // Everything back to defaults, plugins included (their
                 // disabled list is gone, so they are reloaded) -- except
-                // the tutorial and the changelog, which are not shown again for a reset, and admin
+                // the tutorial, the changelog and the install notice, not shown again for a reset, and admin
                 // mode, which is more than a value (a task and a service).
                 let (tutorial_done, admin) = (self.state.cfg.tutorial_done, self.state.cfg.general.run_as_admin);
                 let changelog_seen = std::mem::take(&mut self.state.cfg.changelog_seen);
+                let install_notice_closed = self.state.cfg.install_notice_closed;
                 self.pending_config_notice = None;
                 self.plugin_panel_owners.clear();
                 self.state.cfg = Config::default();
                 self.state.cfg.general.language = crate::platform::windows_language();
                 (self.state.cfg.tutorial_done, self.state.cfg.general.run_as_admin) = (tutorial_done, admin);
                 self.state.cfg.changelog_seen = changelog_seen;
+                self.state.cfg.install_notice_closed = install_notice_closed;
                 self.state.language = self.state.cfg.general.language;
                 self.state.selected_panel = None;
                 self.state.plugin_selected = None;
@@ -1719,7 +1721,10 @@ impl App {
             // screen shows the finished page again, so Restart is
             // still there after closing without restarting.
             UiAction::CloseInstall => self.state.install.page = None,
-            UiAction::InstallLater => self.state.install.later = true,
+            UiAction::CloseInstallNotice => {
+                self.state.cfg.install_notice_closed = true;
+                self.state.mark_dirty();
+            }
             UiAction::Install(admin) => self.start_install(admin),
             UiAction::RestartInstalled => self.restart_installed(),
             UiAction::CheckUpdate => self.look_for_update(self.update_aim()),
@@ -2462,6 +2467,7 @@ impl App {
             self.look_for_update(UpdateAim::Download);
         }
         if let Some(UpdateLook { job, aim, before }) = self.update_look.take_if(|l| l.job.is_finished()) {
+            self.desktop_dirty = true;
             self.state.update = match job.join() {
                 Ok(Ok(Some(info))) => {
                     let had = matches!(&before, UpdateUi::Ready(v) | UpdateUi::AfterVr(v) if *v == info.version);
@@ -2469,9 +2475,12 @@ impl App {
                     let news = if ready { !had } else { before != UpdateUi::Found(info.version.clone()) };
                     if news && aim != UpdateAim::Install && crate::update::enabled() {
                         log::info!("update: {} is out (downloaded: {ready})", info.version);
-                        let words = if ready { "update.ready" } else { "update.found" };
-                        let line = self.state.t(words).replace("{}", &info.version);
-                        self.state.toast(self.state.t("update.title"), line, asprena_core::notifications::NotificationKind::Info);
+                        // The settings say so (ui/install.rs); a notification only where that was chosen.
+                        if self.state.cfg.general.auto_update == Mode::Notify {
+                            let words = if ready { "update.ready" } else { "update.found" };
+                            let line = self.state.t(words).replace("{}", &info.version);
+                            self.state.toast(self.state.t("update.title"), line, asprena_core::notifications::NotificationKind::Info);
+                        }
                         let general = &self.state.cfg.general;
                         if ready {
                             self.offer_update = !crate::update::by_itself(general, crate::elevation::is_elevated());

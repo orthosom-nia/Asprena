@@ -175,7 +175,7 @@ mod tests {
                 s.cfg.general.run_as_admin = true;
                 s.install.admin_allowed = allowed;
                 s.install.offer = !allowed;
-                s.install.later = true;
+                s.cfg.install_notice_closed = true;
                 let mut own = Own::new(SurfaceId::Settings, settings::settings, Text::shared(FixedWidth));
                 for _ in 0..3 {
                     own.build(&mut s, (1600, 1900), 1.0, true, vec![], &[], 0.0);
@@ -202,6 +202,51 @@ mod tests {
         assert_eq!(pressed(SettingsTab::General, false), (1, 0));
         assert_eq!(pressed(SettingsTab::About, true), (0, 0));
         assert_eq!(pressed(SettingsTab::About, false), (1, 0));
+    }
+
+    /// A new version: the notice on every tab updates or is put away, until another one is out.
+    #[test]
+    fn a_new_version_is_told() {
+        use crate::state::UpdateUi;
+        use crate::ui::own::Own;
+        use asprena_gui::{text::FixedWidth, Button, Event, Hand, Text};
+
+        let start = |update: UpdateUi, later: Option<&str>| {
+            let mut s = clicks::state();
+            s.settings_tab = SettingsTab::Appearance;
+            s.update = update;
+            // Beside the notice of a copy that is not installed.
+            s.install.offer = true;
+            s.update_later = later.map(Into::into);
+            let mut own = Own::new(SurfaceId::Settings, settings::settings, Text::shared(FixedWidth));
+            for _ in 0..3 {
+                own.build(&mut s, (1600, 1900), 1.0, true, vec![], &[], 0.0);
+            }
+            (s, own)
+        };
+        let results = |update: UpdateUi, later: Option<&str>| {
+            let places: Vec<_> = start(update.clone(), later).1.pressable().map(|r| r.middle()).collect();
+            let (mut updates, mut put_away, mut closes) = (0, 0, 0);
+            for at in places {
+                let (mut s, mut own) = start(update.clone(), later);
+                let button = |pressed| Event::PointerButton { hand: Hand::MOUSE, pos: at, button: Button::Primary, pressed };
+                for events in [vec![Event::PointerMoved(Hand::MOUSE, at)], vec![button(true)], vec![button(false)], vec![]] {
+                    own.build(&mut s, (1600, 1900), 1.0, true, events, &[], 0.0);
+                }
+                if s.actions.iter().any(|a| matches!(a, UiAction::InstallUpdate)) {
+                    assert_eq!(s.settings_tab, SettingsTab::About);
+                    updates += 1;
+                }
+                closes += s.actions.iter().filter(|a| matches!(a, UiAction::CloseInstallNotice)).count();
+                put_away += usize::from(s.update_later.as_deref() == Some("9.0.0") && later != Some("9.0.0"));
+            }
+            assert_eq!(closes, 1);
+            (updates, put_away)
+        };
+        assert_eq!(results(UpdateUi::Latest, None), (0, 0));
+        assert_eq!(results(UpdateUi::Found("9.0.0".into()), None), (1, 1));
+        assert_eq!(results(UpdateUi::Ready("9.0.0".into()), Some("8.0.0")), (1, 1));
+        assert_eq!(results(UpdateUi::Ready("9.0.0".into()), Some("9.0.0")), (0, 0));
     }
 
     /// The install screen takes the whole window: only its own controls are there.
