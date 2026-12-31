@@ -77,7 +77,8 @@ pub fn split_signed(text: &str) -> Option<(&str, [u8; 64])> {
     Some((&text[..at], signature))
 }
 
-/// Reads the signed part. Only to be used once the signature was checked.
+/// Reads the signed part. Only to be used once the signature was checked. Lines after the four
+/// known ones are ignored: a later version may add some.
 pub fn parse_info(signed: &str) -> Option<Info> {
     let mut lines = signed.lines();
     if lines.next()? != FIRST_LINE {
@@ -87,7 +88,7 @@ pub fn parse_info(signed: &str) -> Option<Info> {
     let info = Info { version: value("version")?, size: value("size")?.parse().ok()?, sha256: value("sha256")? };
     let version_ok = is_version(&info.version);
     let sha_ok = info.sha256.len() == 64 && info.sha256.bytes().all(|b| b.is_ascii_hexdigit());
-    (version_ok && sha_ok && info.size <= MAX_ZIP && lines.next().is_none()).then_some(info)
+    (version_ok && sha_ok && info.size <= MAX_ZIP).then_some(info)
 }
 
 /// Text that can be a version, and so part of a file name and an address.
@@ -140,6 +141,12 @@ mod tests {
         assert_eq!(newest_in_feed("", "0.1.0"), None);
     }
 
+    /// Versions already out look for these names. With another one they can no longer update.
+    #[test]
+    fn the_names_in_a_release_stay() {
+        assert_eq!((INFO_NAME, RELEASE_ZIP), ("asprena-update.txt", "Asprena-windows-x64.zip"));
+    }
+
     #[test]
     fn the_signed_text() {
         let sha = "ab".repeat(32);
@@ -147,14 +154,15 @@ mod tests {
         let text = format!("{signed}signature {}\n", "0f".repeat(64));
         let (part, signature) = split_signed(&text).unwrap();
         assert_eq!((part, signature), (signed.as_str(), [0x0f; 64]));
-        assert_eq!(parse_info(part).unwrap().version, "0.2.0-beta.1");
+        let info = parse_info(part).unwrap();
+        assert_eq!(info.version, "0.2.0-beta.1");
+        assert_eq!(parse_info(&format!("{signed}more\n")), Some(info));
         for bad in [
             signed.replace("update 1", "update 2"),
             signed.replace("0.2.0-beta.1", "../x"),
             signed.replace("0.2.0-beta.1", "0.2.0-/x"),
             signed.replace("size 12", "size 999999999999"),
             signed.replace("sha256 ab", "sha256 "),
-            format!("{signed}more\n"),
         ] {
             assert_eq!(parse_info(&bad), None, "{bad}");
         }
