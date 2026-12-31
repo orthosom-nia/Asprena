@@ -14,7 +14,7 @@ path = "src/main.rs"
 asprena-core = { path = "../asprena-core" }
 
 [target.'cfg(windows)'.dependencies]
-windows = { version = "0.58", features = [
+windows = { version = "0.101", features = [
   "Win32_Foundation",
   "Win32_Graphics_Direct3D",
   "Win32_Graphics_Direct3D11",
