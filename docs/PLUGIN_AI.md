@@ -4,7 +4,7 @@
 
 PC の中でファイルを作り、コマンドを動かせる AI（コーディング用の AI エージェント）に、次のように頼みます。
 
-> https://raw.githubusercontent.com/orthosom-nia/Asprena/beta/docs/PLUGIN_AI.md を読んで、Asprena のプラグインを作って。作りたい物: （例: ポモドーロタイマーを手首の横に出す）
+> https://raw.githubusercontent.com/orthosom-nia/Asprena/main/docs/PLUGIN_AI.md を読んで、Asprena のプラグインを作って。作りたい物: （例: ポモドーロタイマーを手首の横に出す）
 
 できたら、設定 → プラグイン で「プラグインを再読み込み」→「許可する」を押します。プラグインは、PC の普通のアプリと同じことができます。何をする物か、何と通信するかを、許可の前に AI に聞いてください。
 
@@ -34,10 +34,10 @@ DLL を上書きできない時は、動いている最中です。設定 → �
 
 想像で関数を書かず、次を見てください。
 
-- [PLUGIN_API.md](https://raw.githubusercontent.com/orthosom-nia/Asprena/beta/docs/PLUGIN_API.md): 決まり、`plugin.toml` の全項目、関数の一覧
-- [SDK の lib.rs](https://raw.githubusercontent.com/orthosom-nia/Asprena/beta/crates/asprena-plugin/src/lib.rs): Rust で使う関数の正確な形（`Host`・`Plugin`・`Placement`）
-- [asprena_plugin.h](https://raw.githubusercontent.com/orthosom-nia/Asprena/beta/docs/asprena_plugin.h): 細かい決まり
-- 短い実物: [udp](https://github.com/orthosom-nia/Asprena/tree/beta/stdplugins/udp)（通信を受けて通知を出す）、[vrchat](https://github.com/orthosom-nia/Asprena/tree/beta/stdplugins/vrchat)（ログを読んで通知を出す）。この 2 つは GPL なので、写さず参考にする。
+- [PLUGIN_API.md](https://raw.githubusercontent.com/orthosom-nia/Asprena/main/docs/PLUGIN_API.md): 決まり、`plugin.toml` の全項目、関数の一覧
+- [SDK の lib.rs](https://raw.githubusercontent.com/orthosom-nia/Asprena/main/crates/asprena-plugin/src/lib.rs): Rust で使う関数の正確な形（`Host`・`Plugin`・`Placement`）
+- [asprena_plugin.h](https://raw.githubusercontent.com/orthosom-nia/Asprena/main/docs/asprena_plugin.h): 細かい決まり
+- 短い実物: [udp](https://github.com/orthosom-nia/Asprena/tree/main/stdplugins/udp)（通信を受けて通知を出す）、[vrchat](https://github.com/orthosom-nia/Asprena/tree/main/stdplugins/vrchat)（ログを読んで通知を出す）。この 2 つは GPL なので、写さず参考にする。
 
 ### 守ること
 

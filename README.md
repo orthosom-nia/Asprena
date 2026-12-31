@@ -56,8 +56,8 @@ SteamVR の中に、PC の画面・手首メニュー・キーボードを出す
 
 - [使い方](docs/USAGE.md)
 - [プラグインを AI に作ってもらう](docs/PLUGIN_AI.md) ・ [プラグインの作り方](docs/PLUGIN_API.md)
-- [ビルド](https://github.com/orthosom-nia/Asprena/blob/beta/docs/BUILD.md) ・ [作り](https://github.com/orthosom-nia/Asprena/blob/beta/docs/ARCHITECTURE.md)
-- [脆弱性の報告](https://github.com/orthosom-nia/Asprena/blob/beta/SECURITY.md)
+- [ビルド](https://github.com/orthosom-nia/Asprena/blob/main/docs/BUILD.md) ・ [作り](https://github.com/orthosom-nia/Asprena/blob/main/docs/ARCHITECTURE.md)
+- [脆弱性の報告](https://github.com/orthosom-nia/Asprena/blob/main/SECURITY.md)
 
 ## ライセンス
 
