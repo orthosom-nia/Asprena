@@ -35,6 +35,16 @@ impl LocalTime {
         Self::at_unix_ms(Self::now_unix_ms())
     }
 
+    /// Brings an earlier `now` up to `unix_ms`. Within a second only the milliseconds move;
+    /// the time zone, which is slow to ask for, matters for each new second only.
+    pub fn move_to(&mut self, unix_ms: i64) {
+        if unix_ms.div_euclid(1000) == self.unix_ms.div_euclid(1000) {
+            (self.unix_ms, self.milli) = (unix_ms, unix_ms.rem_euclid(1000) as u32);
+        } else {
+            *self = Self::at_unix_ms(unix_ms);
+        }
+    }
+
     /// The local time at `unix_ms`.
     pub fn at_unix_ms(unix_ms: i64) -> Self {
         os::local(unix_ms).unwrap_or_else(|| Self::utc(unix_ms))
@@ -194,6 +204,17 @@ mod os {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn moving_on_gives_the_same_as_asking_anew() {
+        let start = 1_767_193_199_400;
+        let mut t = LocalTime::at_unix_ms(start);
+        // Within the second, over its end, far ahead, and back (the clock was set).
+        for ms in [start + 1, start + 599, start + 600, start + 86_400_000, start - 1, -1500, -1400] {
+            t.move_to(ms);
+            assert_eq!(format!("{t:?}"), format!("{:?}", LocalTime::at_unix_ms(ms)));
+        }
+    }
 
     #[test]
     fn calendar_and_format() {

@@ -514,7 +514,7 @@ impl App {
             .as_secs_f32()
             .clamp(0.0005, 0.25);
         self.last_tick = now;
-        self.state.now = asprena_core::time::LocalTime::now();
+        self.state.now.move_to(asprena_core::time::LocalTime::now_unix_ms());
         self.frame_counter = self.frame_counter.wrapping_add(1);
         self.poll_install();
         self.poll_update(now);
