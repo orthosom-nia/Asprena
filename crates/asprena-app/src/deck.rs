@@ -20,7 +20,7 @@ use asprena_core::config::{
 };
 use asprena_core::math::{
     facing_rotation, level_pose, pose_from_array, pose_inverse, pose_lerp, pose_to_array,
-    view_pose, view_step, PanelPlane, Pose, RaySmoother,
+    view_pose, view_step, PanelHit, PanelPlane, Pose, RaySmoother,
 };
 use asprena_core::pc_keyboard::PcModifiers;
 use asprena_core::wrist_place;
@@ -204,6 +204,8 @@ pub struct DeckRt {
     /// `Some(Some(p))`: holding, first point seen; `None`: not holding.
     pub cursor_hold: Option<Option<(i32, i32)>>,
     pub last_toast_count: usize,
+    /// The panels' order (see `draw_order`), and the eye and the planes it is for.
+    draw_order: (Vec3, Vec<PanelPlane>, Vec<u32>),
     /// Head direction in 90-degree steps (-1 down, 0 ahead, 1 up); see view_step.
     pub view_step: i8,
     /// Open / close animations of the overlays.
@@ -250,6 +252,7 @@ impl Default for DeckRt {
             ghost_press: None,
             cursor_hold: None,
             last_toast_count: 0,
+            draw_order: Default::default(),
             view_step: 0,
             animator: Default::default(),
             last_render: None,
@@ -544,6 +547,23 @@ impl App {
                 sort,
                 interactive: true,
             });
+        }
+        if specs.len() > 1 {
+            // What is in front is on top. As far away as each other: as in the settings file.
+            specs.sort_by_key(|s| s.sort);
+            let planes: Vec<PanelPlane> = specs.iter().map(|s| s.plane).collect();
+            let eye = self.hmd_or_default().position;
+            // Worked out again when a panel moved, or the head by 3 cm.
+            let known = &mut self.deck.draw_order;
+            if known.1 != planes || known.0.distance(eye) > 0.03 {
+                *known = (eye, planes, Vec::new());
+                known.2 = asprena_core::math::draw_order(&known.1, eye);
+            }
+            for (s, &order) in specs.iter_mut().zip(&self.deck.draw_order.2) {
+                // Nothing hides a UAC prompt.
+                let uac = matches!((s.id, &self.uac_panel), (SurfaceId::Panel(i), Some(id)) if self.state.cfg.panels[i].id == *id);
+                s.sort = if uac { 100 } else { order };
+            }
         }
 
         // Keyboard.
@@ -855,6 +875,7 @@ impl App {
 
     fn update_hands(&mut self, dt: f32) {
         let smoothing = self.state.cfg.input.pointer_smoothing;
+        let eye = self.hmd_or_default().position;
         // Ray casts.
         for h in HANDS {
             let hi = hidx(h);
@@ -870,12 +891,14 @@ impl App {
             let origin = pose.position;
             rt.ray = Some((origin, dir));
             let mut best: Option<Hit> = None;
+            let mut best_at: Option<(&SurfaceSpec, PanelHit)> = None;
             for spec in self.deck.specs.iter().filter(|s| s.interactive) {
                 if let Some(hit) = spec.plane.intersect(origin, dir) {
                     if hit.distance < 0.02 {
                         continue;
                     }
-                    if best.map(|b| hit.distance < b.distance).unwrap_or(true) {
+                    if best_at.is_none_or(|b| goes_before((spec, hit), b, eye)) {
+                        best_at = Some((spec, hit));
                         best = Some(Hit {
                             id: spec.id,
                             uv: glam::Vec2::new(hit.uv.x.clamp(0.0, 1.0), hit.uv.y.clamp(0.0, 1.0)),
@@ -2024,6 +2047,15 @@ fn allow(surfaces: &mut HashMap<SurfaceId, Surface>, hit: Option<Hit>, pointer: 
 /// than one of its screens: `PANEL_TARGET | panel id`. Screen handles stay below it.
 const PANEL_TARGET: u64 = 1 << 63;
 
+/// Whether the laser takes `a` and not `b`, where it meets both: the nearer one, unless the
+/// other is drawn over that very spot, as seen from `eye`.
+fn goes_before(a: (&SurfaceSpec, PanelHit), b: (&SurfaceSpec, PanelHit), eye: Vec3) -> bool {
+    let a_nearer = a.1.distance < b.1.distance;
+    let (near, far) = if a_nearer { (a, b) } else { (b, a) };
+    let covered = far.0.sort > near.0.sort && far.0.plane.intersect(eye, (near.1.point - eye).normalize_or_zero()).is_some();
+    a_nearer != covered
+}
+
 /// A stick tilted by `y`: from nothing at the edge of the dead zone, slow for a good part of the
 /// way (to read along), to 1 all the way.
 fn scroll_of(y: f32) -> f32 {
@@ -2041,6 +2073,27 @@ mod tests {
         assert_eq!((at[0], at[1], at[5]), (0.0, 0.0, 1.0));
         assert!(at[2] > 0.0 && at[2] < 0.03 && at[3] < 0.3 && at[4] < 0.65, "{at:?}");
         assert_eq!(scroll_of(-0.5), -at[3]);
+    }
+
+    #[test]
+    fn the_laser_takes_what_is_seen_there() {
+        let spec = |x: f32, z: f32, sort| {
+            let pose = Pose::new(Vec3::new(x, 1.6, z), Quat::IDENTITY);
+            SurfaceSpec { id: SurfaceId::Panel(0), key: String::new(), size: (1, 1), placement: Placement::Absolute(pose), plane: PanelPlane::new(pose, 1.0, 1.0), width_m: 1.0, curvature: 0.0, alpha: 1.0, sort, interactive: true }
+        };
+        let eye = Vec3::new(0.0, 1.6, 0.0);
+        let before = |a: &SurfaceSpec, b: &SurfaceSpec, from: Vec3, dir: Vec3| {
+            let hit = |s: &SurfaceSpec| s.plane.intersect(from, dir.normalize()).unwrap();
+            let first = goes_before((a, hit(a)), (b, hit(b)), eye);
+            assert_ne!(first, goes_before((b, hit(b)), (a, hit(a)), eye));
+            first
+        };
+        // The nearer one, drawn on top.
+        assert!(before(&spec(0.0, -1.0, 1), &spec(0.0, -1.5, 0), eye, -Vec3::Z));
+        // The farther one is drawn over it.
+        assert!(!before(&spec(0.0, -1.0, 0), &spec(0.0, -1.01, 1), eye, -Vec3::Z));
+        // Side by side as seen, but the laser comes from the side and meets both: the nearer.
+        assert!(before(&spec(-0.6, -1.0, 0), &spec(1.0, -1.5, 1), Vec3::new(-1.3, 1.6, -0.5), Vec3::new(1.2, 0.0, -0.6)));
     }
 
     #[test]

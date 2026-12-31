@@ -245,7 +245,7 @@ pub struct App {
     /// The UAC helper (installed separately), and the panel added for a
     /// prompt when no visible panel shows its monitor.
     uac: crate::uac::UacClient,
-    uac_panel: Option<String>,
+    pub(crate) uac_panel: Option<String>,
     /// Which plugin opened each plugin panel, by panel name: a re-open
     /// under a name in use is an update only from the same plugin.
     plugin_panel_owners: HashMap<String, String>,
