@@ -817,7 +817,7 @@ impl D3d11Renderer {
             CaptureImage::Gpu {
                 texture,
                 width,
-                height,
+                height, ..
             } => unsafe {
                 self.captures.remove(key);
                 if *width == 0 || *height == 0 {

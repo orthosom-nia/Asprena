@@ -22,6 +22,8 @@ pub enum CaptureImage {
         texture: windows::Win32::Graphics::Direct3D11::ID3D11Texture2D,
         width: u32,
         height: u32,
+        /// See `CaptureFrame`.
+        changed: Option<asprena_gui::PixelRect>,
     },
     None,
 }

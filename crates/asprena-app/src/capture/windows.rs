@@ -296,7 +296,7 @@ impl WgcCapture {
         let mut changed = fresh.is_some() || had != self.hang.is_some();
         if let Some(d) = &mut self.hang {
             match d.capture.get().and_then(|w| w.map_or(Ok(None), WgcCapture::poll_frame)) {
-                Ok(Some(CaptureFrame::Gpu { texture, width, height })) => {
+                Ok(Some(CaptureFrame::Gpu { texture, width, height, .. })) => {
                     d.frame = Some((texture, width, height));
                     changed = true;
                 }
@@ -317,6 +317,7 @@ impl WgcCapture {
             // No dialog (or nothing of it yet): the window's own picture.
             None => Ok(fresh.or_else(|| {
                 self.destination.clone().map(|texture| CaptureFrame::Gpu {
+                    changed: None,
                     texture,
                     width: self.width,
                     height: self.height,
@@ -407,7 +408,7 @@ impl WgcCapture {
                 0,
                 Some(&area),
             );
-            Some(CaptureFrame::Gpu { texture: out, width: w, height: h })
+            Some(CaptureFrame::Gpu { texture: out, width: w, height: h, changed: None })
         }
     }
 
@@ -514,6 +515,7 @@ impl WgcCapture {
                 texture: dest,
                 width: w,
                 height: h,
+                changed: None,
             }))
         }
     }

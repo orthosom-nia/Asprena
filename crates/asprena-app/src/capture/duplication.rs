@@ -13,6 +13,7 @@ use ::windows::Win32::Graphics::Dxgi::*;
 use ::windows::Win32::Graphics::Gdi::PtInRect;
 use ::windows::Win32::UI::WindowsAndMessaging::{GetCursorInfo, CURSORINFO, CURSOR_SHOWING};
 use anyhow::{anyhow, bail, Result};
+use asprena_gui::PixelRect;
 use windows::core::Interface;
 
 use super::{windows::find_monitor, CaptureFrame};
@@ -41,6 +42,8 @@ pub struct Duplication {
     /// The newest picture. The duplicate goes back at once: Windows puts nothing new into
     /// one that is held.
     copy: Option<(ID3D11Texture2D, u32, u32)>,
+    /// All that the newest picture changed in `copy`; None: it was copied whole.
+    changed: Option<PixelRect>,
 }
 
 impl Duplication {
@@ -48,7 +51,7 @@ impl Duplication {
         let device = device.ok_or_else(|| anyhow!("no D3D11 device"))?.clone();
         let (output, from) = open(index, monitor, &device)?;
         let (context, now) = (unsafe { device.GetImmediateContext() }?, Instant::now());
-        Ok(Self { index, monitor: monitor.to_string(), device, context, output, from: Some(from), lost_at: now, tried_at: now, first: true, stale: true, copy: None })
+        Ok(Self { index, monitor: monitor.to_string(), device, context, output, from: Some(from), lost_at: now, tried_at: now, first: true, stale: true, copy: None, changed: None })
     }
 
     /// Held GPU textures and their estimated bytes (for `ASPRENA_PROFILE=1`).
@@ -58,9 +61,10 @@ impl Duplication {
             .map_or((0, 0), |(_, w, h)| (1, u64::from(*w) * u64::from(*h) * 4))
     }
 
-    /// The newest picture.
-    pub fn latest(&self) -> Option<CaptureFrame> {
-        self.copy.as_ref().map(|(texture, width, height)| CaptureFrame::Gpu { texture: texture.clone(), width: *width, height: *height })
+    /// The newest picture. `next`: the one before it was taken too.
+    pub fn latest(&self, next: bool) -> Option<CaptureFrame> {
+        let changed = self.changed.filter(|_| next);
+        self.copy.as_ref().map(|(texture, width, height)| CaptureFrame::Gpu { texture: texture.clone(), width: *width, height: *height, changed })
     }
 
     /// True: `latest` is a new picture. False: nothing on the screen changed.
@@ -127,12 +131,15 @@ impl Duplication {
             unsafe { self.device.CreateTexture2D(&desc, None, Some(&mut texture)) }?;
             self.copy = texture.map(|t| (t, desc.Width, desc.Height));
         }
+        self.changed = None;
         let Some((texture, width, height)) = &self.copy else {
             return Ok(());
         };
         if !recreated && !self.stale && info.TotalMetadataBufferSize > 0 {
             if let Some((boxes, count)) = dirty_boxes(from, *width, *height) {
+                let mut changed = PixelRect::EMPTY;
                 for area in &boxes[..count] {
+                    changed = changed.union(PixelRect { left: area.left as i32, top: area.top as i32, right: area.right as i32, bottom: area.bottom as i32 });
                     unsafe {
                         self.context.CopySubresourceRegion(
                             texture,
@@ -146,6 +153,7 @@ impl Duplication {
                         );
                     }
                 }
+                self.changed = Some(changed);
                 return Ok(());
             }
         }
@@ -277,9 +285,9 @@ mod tests {
             // An error is the cursor in the picture: WGC's turn, nothing to see here.
             let first = (0..30).find_map(|_| {
                 std::thread::sleep(Duration::from_millis(10));
-                d.poll().map(|new| new.then(|| d.latest()).flatten()).transpose()
+                d.poll().map(|new| new.then(|| d.latest(true)).flatten()).transpose()
             });
-            let Some(Ok(CaptureFrame::Gpu { texture, width, height })) = first else { continue };
+            let Some(Ok(CaptureFrame::Gpu { texture, width, height, .. })) = first else { continue };
             let desc = D3D11_TEXTURE2D_DESC { Width: width, Height: 1, MipLevels: 1, ArraySize: 1, Format: DXGI_FORMAT_B8G8R8A8_UNORM, SampleDesc: ::windows::Win32::Graphics::Dxgi::Common::DXGI_SAMPLE_DESC { Count: 1, Quality: 0 }, Usage: D3D11_USAGE_STAGING, BindFlags: 0, CPUAccessFlags: D3D11_CPU_ACCESS_READ.0 as u32, MiscFlags: 0 };
             let mut row = None;
             unsafe {

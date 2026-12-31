@@ -30,6 +30,8 @@ pub enum CaptureFrame {
         texture: ::windows::Win32::Graphics::Direct3D11::ID3D11Texture2D,
         width: u32,
         height: u32,
+        /// All that differs from the picture this texture held before; None: not known.
+        changed: Option<asprena_gui::PixelRect>,
     },
 }
 
@@ -59,7 +61,9 @@ impl CaptureFrame {
                 texture,
                 width,
                 height,
+                changed,
             } => super::render::CaptureImage::Gpu {
+                changed: *changed,
                 texture: texture.clone(),
                 width: *width,
                 height: *height,

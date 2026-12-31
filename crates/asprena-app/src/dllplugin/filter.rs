@@ -91,7 +91,7 @@ impl super::Plugins {
         match self.prepare(&dev, name, frame) {
             Ok((src, dst, w, h)) => {
                 self.call(p, "filter", || unsafe { f(p.table.plugin_data, id, src.as_raw(), dst.as_raw()) });
-                Some(CaptureFrame::Gpu { texture: dst, width: w, height: h })
+                Some(CaptureFrame::Gpu { texture: dst, width: w, height: h, changed: None })
             }
             Err(e) => {
                 log::warn!("filter {name}: {e:#}");
