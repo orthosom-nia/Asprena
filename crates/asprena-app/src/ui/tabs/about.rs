@@ -19,15 +19,9 @@ pub fn about(p: &mut Part, state: &mut AppState, theme: &Theme) {
         label(p, Style::size(12.0).of(state.t("about.license")));
         label(p, Style::size(12.0).of(state.t("about.privacy")));
         p.space(4.0);
-        p.row(|p| {
-            if button(p, state.t("about.copy_diagnostics")).clicked {
-                state.push_action(UiAction::CopyText(diagnostics(state)));
-                state.status(state.t("about.copied"));
-            }
-            if button(p, state.t("tutorial.replay")).clicked {
-                state.push_action(UiAction::ReplayTutorial);
-            }
-        });
+        if button(p, state.t("tutorial.replay")).clicked {
+            state.push_action(UiAction::ReplayTutorial);
+        }
     });
     section(p, theme, state.t("update.title"), |p| updates(p, state, theme));
     section(p, theme, state.t("about.system"), |p| {
@@ -122,17 +116,4 @@ fn updates(p: &mut Part, state: &mut AppState, theme: &Theme) {
             state.changelog_open = true;
         }
     });
-}
-
-fn diagnostics(state: &AppState) -> String {
-    let (system, config) = (&state.platform, state.paths.config_file());
-    format!(
-        "Asprena {VERSION}\nOS: {}\nGPU: {}\nSteamVR: {}\nConfig: {}\nPanels: {}\nVR: {:?}",
-        system.os,
-        system.gpu,
-        system.steamvr,
-        config.display(),
-        state.panels.len(),
-        state.vr
-    )
 }

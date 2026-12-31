@@ -453,8 +453,6 @@ fn en(key: &str) -> Option<&'static str> {
         "about.os" => "OS",
         "about.gpu" => "GPU",
         "about.steamvr" => "SteamVR",
-        "about.copy_diagnostics" => "Copy diagnostics",
-        "about.copied" => "Diagnostics copied to the clipboard.",
 
         // Wrist menu / HUD
         "hud.panel_locked" => "Panel locked.",
@@ -939,8 +937,6 @@ fn ja(key: &str) -> Option<&'static str> {
         "about.os" => "OS",
         "about.gpu" => "GPU",
         "about.steamvr" => "SteamVR",
-        "about.copy_diagnostics" => "診断情報をコピー",
-        "about.copied" => "診断情報をクリップボードにコピーしました。",
 
         "hud.panel_locked" => "パネルをロックしました。",
         "hud.offhand_pinned" => "ピン留めしました（全部を隠しても残ります）。",
