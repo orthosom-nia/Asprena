@@ -21,6 +21,9 @@ use std::time::Duration;
 
 /// On the "Check for updates at Windows sign-in" entry (`HKCU\…\Run\Asprena`).
 pub const SIGN_IN_ARG: &str = "--autostart";
+/// Started by an Asprena that ends with SteamVR and found a new version meanwhile
+/// (asprena-app/src/update.rs, `after_vr`).
+pub const AFTER_VR_ARG: &str = "--update-after-vr";
 /// In `assets/asprena.vrmanifest`: SteamVR started this copy.
 pub const STEAMVR_ARG: &str = "--steamvr";
 /// Passed by the first copy to the copy it hands over to: start without the window.

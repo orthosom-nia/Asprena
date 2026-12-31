@@ -2573,6 +2573,15 @@ impl App {
         (wanted && !crate::platform::session_ending()).then_some(folder)
     }
 
+    /// Asprena is ending: whether a version found while SteamVR ran is still to be downloaded.
+    pub fn update_after_vr(&self) -> bool {
+        let known = self.update_look.as_ref().map_or(&self.state.update, |l| &l.before);
+        matches!(known, crate::state::UpdateUi::Found(_))
+            && self.state.cfg.general.auto_update.downloads()
+            && crate::update::enabled()
+            && !crate::platform::session_ending()
+    }
+
     /// Installs this copy (install.rs): UAC is asked on a thread of its own,
     /// so the window and VR keep drawing meanwhile.
     fn start_install(&mut self, admin: bool) {

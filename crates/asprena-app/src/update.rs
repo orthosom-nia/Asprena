@@ -192,6 +192,43 @@ pub fn at_sign_in(paths: &AppPaths, general: &GeneralConfig) -> Result<()> {
     Ok(())
 }
 
+/// Runs [`after_vr`] in a process of its own, so that this one does not hold up SteamVR closing.
+pub fn start_after_vr() -> Result<()> {
+    Command::new(std::env::current_exe()?).arg(asprena_core::startup::AFTER_VR_ARG).creation_flags(CREATE_NO_WINDOW).spawn()?;
+    Ok(())
+}
+
+/// Asprena ends with SteamVR, and downloads nothing while it runs: once SteamVR has ended, downloads
+/// what was found and puts it in, or starts a copy that shows it. This process ends.
+pub fn after_vr(paths: &AppPaths, general: &GeneralConfig) -> Result<()> {
+    let until = Instant::now() + Duration::from_secs(60);
+    while asprena_core::startup::STEAMVR_PROCESSES.iter().any(|p| crate::platform::process_running(p)) {
+        // Only Asprena was closed, or SteamVR was started again.
+        if Instant::now() > until {
+            return Ok(());
+        }
+        std::thread::sleep(Duration::from_secs(1));
+    }
+    crate::logging::init(paths, general.log_level, general.write_logs);
+    let folder = folder(paths);
+    let Some(info) = look(channel(general), &folder, true)? else { return Ok(()) };
+    log::info!("update: {} downloaded (after SteamVR)", info.version);
+    // Started again meanwhile: that one finds it, and it goes in after the next time.
+    if crate::platform::instance_answers(&own_dir()?) || crate::platform::session_ending() {
+        return Ok(());
+    }
+    if by_itself(general, crate::elevation::is_elevated()) {
+        // One that failed before is not tried again by itself.
+        if failed(&folder).is_none_or(|(v, _)| v != info.version) {
+            start(&folder, false, false)?;
+        }
+        return Ok(());
+    }
+    std::fs::write(paths.config_dir.join(asprena_core::startup::UPDATE_MARK), b"")?;
+    Command::new(std::env::current_exe()?).spawn()?;
+    Ok(())
+}
+
 /// A Windows notification that `version` is out.
 pub fn tell(general: &GeneralConfig, version: &str) -> Result<()> {
     let t = |key| asprena_core::i18n::tr(general.language, key);

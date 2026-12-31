@@ -35,8 +35,8 @@ impl Channel {
     }
 }
 
-/// What is done with a new version nobody asked for. It is looked for once a day while Asprena
-/// runs, and at Windows sign-in when that is chosen (`check_at_sign_in`).
+/// What is done with a new version nobody asked for. It is looked for soon after Asprena
+/// starts, every 24 hours while it runs, and at Windows sign-in when that is chosen (`check_at_sign_in`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Mode {

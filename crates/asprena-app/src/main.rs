@@ -144,6 +144,12 @@ fn run_windows() -> anyhow::Result<()> {
         }
         return Ok(());
     }
+    if args.iter().any(|a| a == asprena_core::startup::AFTER_VR_ARG) {
+        if let Err(e) = asprena_app::update::after_vr(&paths, &store.config.general) {
+            log::warn!("updating after SteamVR: {e:#}");
+        }
+        return Ok(());
+    }
     // Started by another copy that is about to exit (after installing it, or
     // after restarting elevated): wait for that one to let go of the folder.
     let started_by_copy = args.iter().any(|a| a == elevation::ELEVATED_ARG || a == plan::HANDED_ARG);
@@ -367,7 +373,13 @@ fn run_windows() -> anyhow::Result<()> {
     }
     let result = asprena_app::platform::run_message_loop(&mut app);
     let update = app.update_at_exit();
+    let after_vr = update.is_none() && app.update_after_vr();
     drop(app);
+    if after_vr {
+        if let Err(e) = asprena_app::update::start_after_vr() {
+            log::warn!("update: {e:#}");
+        }
+    }
     if let Some(folder) = update {
         if let Err(e) = asprena_app::update::start(&folder, false, false) {
             log::warn!("update: {e:#}");
