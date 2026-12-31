@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::ffi::c_void;
 use std::mem::size_of;
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 use ::windows::core::BOOL;
 use ::windows::Win32::Foundation::{HWND, LPARAM, RECT, TRUE};
@@ -11,7 +11,7 @@ use ::windows::Win32::Graphics::Dxgi::Common::{DXGI_FORMAT_B8G8R8A8_UNORM, DXGI_
 use ::windows::Win32::Graphics::Dxgi::IDXGIDevice;
 use ::windows::Win32::Graphics::Gdi::*;
 use ::windows::Win32::System::Threading::{
-    GetCurrentProcessId, OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32,
+    GetCurrentProcessId, GetProcessTimes, OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32,
     PROCESS_QUERY_LIMITED_INFORMATION,
 };
 use ::windows::Win32::System::WinRT::Direct3D11::{
@@ -869,6 +869,59 @@ struct WindowFind {
     include_own: bool,
 }
 
+/// The window that a closed one's program opened in its place, or None when there is none or
+/// more than one could be it: no picture is better than another window's. `taken` are the
+/// windows of other panels.
+pub fn window_again(source: &CaptureSource, taken: &[u64]) -> Option<u64> {
+    let CaptureSource::Window { hwnd, title, process } = source else { return None };
+    if process.is_empty() {
+        return None;
+    }
+    let seen = SEEN_WINDOWS.lock().unwrap_or_else(|e| e.into_inner()).as_ref().and_then(|s| s.get(&(*hwnd as isize)).copied());
+    // These show other programs' windows: only the title tells whose.
+    let hosts = ["explorer", "ApplicationFrameHost"].iter().any(|h| same_process(h, process));
+    let found: Vec<(u64, String, bool)> = enumerate_sources(true, false)
+        .into_iter()
+        .filter(|s| s.kind == SourceKind::Window && same_process(process, &s.process) && !taken.contains(&s.hwnd))
+        .map(|s| {
+            let restarted = !hosts && seen.is_none_or(|t| started(s.hwnd).is_some_and(|at| at > t));
+            (s.hwnd, s.title, restarted)
+        })
+        .collect();
+    the_same(&found, title)
+}
+
+/// Of a program's windows (handle, title, whether the program started after the closed window
+/// was last seen): the only one of that title, or else the only one of a program that was
+/// started again (titles change, as with the page or the chat that is open).
+fn the_same(windows: &[(u64, String, bool)], title: &str) -> Option<u64> {
+    let only = |fits: &dyn Fn(&(u64, String, bool)) -> bool| {
+        let mut w = windows.iter().filter(|w| fits(w));
+        w.next().filter(|_| w.next().is_none()).map(|w| w.0)
+    };
+    match windows.iter().any(|w| w.1 == title) {
+        true => only(&|w| w.1 == title),
+        false => only(&|w| w.2),
+    }
+}
+
+/// When the program of this window started.
+fn started(hwnd: u64) -> Option<SystemTime> {
+    unsafe {
+        let mut pid = 0u32;
+        GetWindowThreadProcessId(HWND(hwnd as isize as *mut c_void), Some(&mut pid));
+        let handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?;
+        let [mut start, mut exit, mut kernel, mut user] = [Default::default(); 4];
+        let r = GetProcessTimes(handle, &mut start, &mut exit, &mut kernel, &mut user);
+        let _ = ::windows::Win32::Foundation::CloseHandle(handle);
+        r.ok()?;
+        // Counted in 100 ns since 1601.
+        let t = (start.dwHighDateTime as u64) << 32 | start.dwLowDateTime as u64;
+        let since_1970 = t.checked_sub(116_444_736_000_000_000)?;
+        Some(SystemTime::UNIX_EPOCH + Duration::from_micros(since_1970 / 10))
+    }
+}
+
 unsafe extern "system" fn enum_window(hwnd: HWND, lparam: LPARAM) -> BOOL {
     let find = &mut *(lparam.0 as *mut WindowFind);
     if !IsWindowVisible(hwnd).as_bool() {
@@ -960,9 +1013,21 @@ fn same_process(expected: &str, actual: &str) -> bool {
 /// gives the new name; the process stays the same, so the window does too.
 static KNOWN_WINDOWS: Mutex<Option<HashMap<isize, (u32, String)>>> = Mutex::new(None);
 
+/// When each window was last found open (see `window_again`).
+static SEEN_WINDOWS: Mutex<Option<HashMap<isize, SystemTime>>> = Mutex::new(None);
+
 /// Whether `hwnd` still refers to a live window owned by `process` (or any live window when
 /// `process` is empty).
 fn same_window(hwnd: isize, process: &str) -> bool {
+    let same = is_window_of(hwnd, process);
+    if same {
+        let mut seen = SEEN_WINDOWS.lock().unwrap_or_else(|e| e.into_inner());
+        seen.get_or_insert_with(HashMap::new).insert(hwnd, SystemTime::now());
+    }
+    same
+}
+
+fn is_window_of(hwnd: isize, process: &str) -> bool {
     let mut known = KNOWN_WINDOWS.lock().unwrap_or_else(|e| e.into_inner());
     let known = known.get_or_insert_with(HashMap::new);
     unsafe {
@@ -1232,6 +1297,23 @@ mod tests {
             DestroyWindow(h).unwrap();
             assert!(!same_window(hwnd, &own));
         }
+    }
+
+    #[test]
+    fn a_window_is_found_again_only_when_it_is_surely_the_same() {
+        let w = |hwnd, title: &str, restarted| (hwnd, title.to_string(), restarted);
+        // Started again, with the same or another title.
+        assert_eq!(the_same(&[w(1, "Friends", true)], "Friends"), Some(1));
+        assert_eq!(the_same(&[w(1, "#general", true)], "Friends"), Some(1));
+        assert_eq!(the_same(&[w(1, "#general", true), w(2, "Friends", true)], "Friends"), Some(2));
+        // The program kept running: its other window is not taken for the closed one …
+        assert_eq!(the_same(&[w(1, "Another page", false)], "A page"), None);
+        // … but one of the same title is.
+        assert_eq!(the_same(&[w(1, "Another page", false), w(2, "A page", false)], "A page"), Some(2));
+        // Which one?
+        assert_eq!(the_same(&[w(1, "a", true), w(2, "b", true)], "c"), None);
+        assert_eq!(the_same(&[w(1, "a", true), w(2, "a", true)], "a"), None);
+        assert_eq!(the_same(&[], "a"), None);
     }
 
     #[test]

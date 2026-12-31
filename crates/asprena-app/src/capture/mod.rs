@@ -13,7 +13,7 @@ use std::time::{Duration, Instant};
 use asprena_core::config::{CaptureSource, PanelConfig};
 
 #[cfg(windows)]
-pub use windows::{enumerate_sources, monitor_at_rect, monitor_devices, monitor_rect, monitor_rects, own_window_title};
+pub use windows::{enumerate_sources, monitor_at_rect, monitor_devices, monitor_rect, monitor_rects, own_window_title, window_again, window_gone};
 #[cfg(windows)]
 pub(crate) use windows::process_name;
 
