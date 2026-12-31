@@ -701,8 +701,14 @@ impl App {
 
 
         if self.state.tutorial.active && self.deck.splash <= 0.0 {
-            let mut world = self.follow_head(SurfaceId::Tutorial, Vec3::new(0.0, -0.05, -0.9), dt);
-            let mut w = 0.55;
+            // Smaller and below the other hand, where it hides neither the panels nor the wrist menu.
+            let (at, mut w) = if crate::ui::tutorial::steps_aside(&self.state) {
+                let side = if self.state.cfg.wrist_menu.anchor == WristMenuAnchor::RightHand { -1.0 } else { 1.0 };
+                (Vec3::new(0.25 * side, -0.22, -0.85), 0.42)
+            } else {
+                (Vec3::new(0.0, -0.05, -0.9), 0.55)
+            };
+            let mut world = self.follow_head(SurfaceId::Tutorial, at, dt);
             // In front of whatever is between it and the eyes, and smaller by as much: it looks the same.
             let eye = self.hmd_or_default().position;
             let h = w * TUTORIAL_SIZE.1 as f32 / TUTORIAL_SIZE.0 as f32;

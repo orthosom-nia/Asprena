@@ -643,6 +643,10 @@ impl App {
         if !self.desktop_only() {
             self.deck_update(dt);
         }
+        if self.state.tutorial.active {
+            let holds = self.deck.hands.iter().any(|h| h.grab.is_some());
+            self.deck.force_render |= crate::ui::tutorial::follow(&mut self.state, holds, now);
+        }
         if self.deck.desktop_button.is_none() {
             self.state.panel_let_go();
         }
@@ -2017,8 +2021,7 @@ impl App {
                 self.state.perf = self.state.perf_counters.snapshot(self.state.panels.len());
             }
             UiAction::ReplayTutorial => {
-                self.state.tutorial.active = true;
-                self.state.tutorial.step = 0;
+                self.state.tutorial = crate::state::TutorialState { active: true, ..Default::default() };
             }
             UiAction::SetMediaPlayPause => self.poll.media_command(MediaCommand::PlayPause),
             UiAction::SetMediaNext => self.poll.media_command(MediaCommand::Next),

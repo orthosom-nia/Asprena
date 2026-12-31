@@ -471,6 +471,11 @@ pub struct PointerState {
 pub struct TutorialState {
     pub active: bool,
     pub step: usize,
+    /// Whether what the page asks for was so in the last tick (see `ui::tutorial::follow`).
+    pub was: Option<bool>,
+    /// When what the page asks for was done.
+    pub done_at: Option<Instant>,
+    pub right_clicked: bool,
 }
 
 #[derive(Clone, Debug)]
