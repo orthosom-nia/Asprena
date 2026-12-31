@@ -383,8 +383,8 @@ impl OpenVr {
         self.overlays.contains_key(key)
     }
 
-    /// SteamVR reads `texture` itself, for as long as it has no other: only write it whole, by
-    /// one copy (see `render::d3d11::Target`).
+    /// SteamVR reads `texture` itself, for as long as it has no other: write each picture by
+    /// one copy only (see `render::d3d11::Target`).
     pub fn set_shared_texture(&mut self, key: &str, texture: &ID3D11Texture2D) -> Result<()> {
         let shared = unsafe { texture.cast::<IDXGIResource>()?.GetSharedHandle()? };
         let handle = self.state(key)?.handle;

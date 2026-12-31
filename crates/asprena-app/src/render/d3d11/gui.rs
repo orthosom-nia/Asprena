@@ -220,7 +220,12 @@ impl D3d11Renderer {
         let changed = frame.changed.filter(|_| kept).unwrap_or(Region::whole(frame.size));
         unsafe {
             self.draw_gui(&rtv, frame, &changed, atlas)?;
-            self.context.CopyResource(&copy, &texture);
+            // One copy, around all that changed: SteamVR never sees only some of it.
+            let r = changed.bounds();
+            if !r.is_empty() {
+                let part = D3D11_BOX { left: r.left as u32, top: r.top as u32, front: 0, right: r.right as u32, bottom: r.bottom as u32, back: 1 };
+                self.context.CopySubresourceRegion(&copy, 0, part.left, part.top, 0, &texture, 0, Some(&part));
+            }
             // SteamVR reads it on another device: what was asked of the GPU must reach it.
             self.context.Flush();
         }
