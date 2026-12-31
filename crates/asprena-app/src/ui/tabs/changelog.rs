@@ -16,6 +16,15 @@ struct Version {
 /// The newest first. Only versions that were made public, and only what a user notices.
 const VERSIONS: &[Version] = &[
     Version {
+        name: "0.1.0",
+        date: "2027-01-01",
+        changes: &[
+            ("The first stable version.", "最初の安定版です。"),
+            ("When a new version is out, the top of the settings says so.", "新しい版が出ると、設定の一番上に出ます。"),
+            ("A new version found in VR is downloaded after SteamVR closes.", "VR の中で見つけた新しい版は、SteamVR を閉じた後にダウンロードします。"),
+        ],
+    },
+    Version {
         name: "0.1.0-beta.2",
         date: "2026-12-31",
         changes: &[

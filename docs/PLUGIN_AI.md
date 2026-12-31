@@ -83,7 +83,7 @@ edition = "2021"
 crate-type = ["cdylib"]
 
 [dependencies]
-asprena-plugin = { git = "https://github.com/orthosom-nia/Asprena", tag = "v0.1.0-beta.2" }
+asprena-plugin = { git = "https://github.com/orthosom-nia/Asprena", tag = "v0.1.0" }
 ab_glyph = "0.2"
 ```
 
