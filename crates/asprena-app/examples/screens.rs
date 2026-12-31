@@ -161,19 +161,30 @@ fn cases() -> Vec<Case> {
         tutorial("tutorial-1", |s| s.tutorial.step = 0),
         tutorial("tutorial-2", |s| s.tutorial.step = 1),
         tutorial("tutorial-2-off", |s| {
-            s.set_language(Language::Ja);
             s.tutorial.step = 1;
             s.cfg.wrist_menu.enabled = false;
         }),
         tutorial("tutorial-3", |s| s.tutorial.step = 2),
-        tutorial("tutorial-4", |s| s.tutorial.step = 3),
-        tutorial("tutorial-5", |s| s.tutorial.step = 4),
-        tutorial("tutorial-6", |s| s.tutorial.step = 5),
-        tutorial("tutorial-7", |s| {
-            s.set_language(Language::Ja);
-            (s.tutorial.step, s.steamvr_keeps_from_game) = (6, Some(false));
+        tutorial("tutorial-3-done", |s| {
+            (s.tutorial.step, s.deck_visible) = (2, true);
+            s.tutorial.done_at = Some(std::time::Instant::now());
         }),
-        tutorial("tutorial-8", |s| s.tutorial.step = 7),
+        tutorial("tutorial-4", |s| (s.tutorial.step, s.deck_visible) = (3, true)),
+        tutorial("tutorial-5", |s| s.tutorial.step = 4),
+        tutorial("tutorial-5-narrow", |s| {
+            s.tutorial.step = 4;
+            s.cfg.wrist_menu.style = WristMenuStyle::TallNarrow;
+        }),
+        tutorial("tutorial-5-en", |s| {
+            s.set_language(Language::En);
+            s.tutorial.step = 4;
+        }),
+        tutorial("tutorial-6", |s| s.tutorial.step = 5),
+        tutorial("tutorial-7", |s| (s.tutorial.step, s.steamvr_keeps_from_game) = (6, Some(false))),
+        tutorial("tutorial-7-en", |s| {
+            s.set_language(Language::En);
+            (s.tutorial.step, s.steamvr_keeps_from_game) = (6, Some(true));
+        }),
         panel("panel", |_| {}),
         panel("panel-live", |s| {
             let p = &mut s.cfg.panels[0];
@@ -595,6 +606,11 @@ fn state(c: &Case) -> AppState {
         s.pointer.panel = Some(i);
         s.pointer.surface = Some(c.id);
         s.pointer.uv = glam::Vec2::new(0.62, 0.45);
+    }
+    if c.name.starts_with("tutorial") {
+        // As for someone new, but for the language.
+        s.set_language(Language::Ja);
+        s.deck_visible = false;
     }
     (c.prepare)(&mut s);
     let now = s.now;

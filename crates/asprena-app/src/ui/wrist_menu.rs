@@ -68,8 +68,12 @@ pub fn wrist_menu(g: &mut Gui, state: &mut AppState, _: SurfaceId) {
         p.paint(Paint::rect_stroke(bar.grow(1.0), Corners::all(19.0), Stroke::new(3.0, parts::accent(&theme, 1.0))));
     }
     match shape.columns {
-        0 => p.row_at(bar.inset_xy(xy(16.0, 8.0)), |p| bar_row(p, state, &theme)),
-        n => p.at(bar.inset_xy(xy(12.0, 10.0)), |p| tall_card(p, state, &theme, n)),
+        0 => {
+            p.row_at(bar.inset_xy(xy(16.0, 8.0)), |p| bar_row(p, state, &theme));
+        }
+        n => {
+            p.at(bar.inset_xy(xy(12.0, 10.0)), |p| tall_card(p, state, &theme, n));
+        }
     }
 
     let mut top = bar.top - GAP_PT;
@@ -96,6 +100,49 @@ pub fn wrist_menu(g: &mut Gui, state: &mut AppState, _: SurfaceId) {
     }
 }
 
+/// A button of the wrist menu.
+#[derive(Clone, Copy)]
+pub enum Named {
+    Deck,
+    Keyboard,
+}
+
+/// The wrist menu as it looks now, in the middle of `room` and only to look at, with `lit` ringed.
+pub fn picture(p: &mut Part, state: &mut AppState, room: Rect, lit: Option<Named>) {
+    let theme = &state.theme.clone();
+    let shape = Shape::of(state.cfg.wrist_menu.style);
+    let shown = state.deck_visible;
+    // The button is only there while the panels are shown.
+    state.deck_visible |= matches!(lit, Some(Named::Keyboard));
+    let tools_h = if state.deck_visible && shape.columns == 0 { TOOLS_PT + GAP_PT } else { 0.0 };
+    let all = Rect::centred(room.middle(), xy(shape.size.0, shape.card + tools_h));
+    let bar = Rect::corners(xy(all.left, all.bottom - shape.card), all.right_bottom());
+    card(p, bar, theme, None);
+    let (deck, mut keyboard) = match shape.columns {
+        0 => (p.row_at(bar.inset_xy(xy(16.0, 8.0)), |p| bar_row(p, state, theme)), None),
+        n => {
+            let [deck, keyboard] = p.at(bar.inset_xy(xy(12.0, 10.0)), |p| tall_card(p, state, theme, n));
+            (deck, Some(keyboard))
+        }
+    };
+    if tools_h > 0.0 {
+        let area = Rect::new(all.left_top(), xy(all.width(), TOOLS_PT));
+        card(p, area, theme, None);
+        keyboard = Some(p.row_at(area.inset_xy(xy(14.0, 6.0)), |p| tools(p, state, theme)));
+    }
+    state.deck_visible = shown;
+    let ring = match lit {
+        Some(Named::Deck) => Some(deck),
+        Some(Named::Keyboard) => keyboard,
+        None => None,
+    };
+    if let Some(r) = ring {
+        p.paint(Paint::rect_stroke(r.grow(1.0), Corners::all(14.0), Stroke::new(3.0, parts::accent(theme, 1.0))));
+    }
+    // In front of its buttons.
+    p.react(room, React::Click);
+}
+
 fn card(p: &mut Part, r: Rect, theme: &Theme, wp: Option<&Shown>) {
     let (fill, round) = (parts::elevated(theme, 0.96), Corners::all(18.0));
     p.paint(Paint::rect_filled(r, round, fill));
@@ -105,7 +152,8 @@ fn card(p: &mut Part, r: Rect, theme: &Theme, wp: Option<&Shown>) {
     p.paint(Paint::rect_stroke(r, round, Stroke::new(1.5, parts::accent(theme, 0.70))));
 }
 
-fn bar_row(p: &mut Part, state: &mut AppState, theme: &Theme) {
+/// Returns where the eye is.
+fn bar_row(p: &mut Part, state: &mut AppState, theme: &Theme) -> Rect {
     p.right();
     p.gaps.gap.x = 10.0;
     if icon_button(p, theme, Icon::Settings, 44.0, state.t("wrist_menu.open_settings"), state.settings_open).clicked {
@@ -117,7 +165,8 @@ fn bar_row(p: &mut Part, state: &mut AppState, theme: &Theme) {
     }
     let visible = state.deck_visible;
     let eye = if visible { Icon::Eye } else { Icon::EyeOff };
-    if icon_button(p, theme, eye, 44.0, state.t("wrist_menu.toggle_deck"), visible).clicked {
+    let deck = icon_button(p, theme, eye, 44.0, state.t("wrist_menu.toggle_deck"), visible);
+    if deck.clicked {
         state.push_action(UiAction::ToggleDeck);
     }
     p.left();
@@ -129,6 +178,7 @@ fn bar_row(p: &mut Part, state: &mut AppState, theme: &Theme) {
             label(p, Style::size(13.0).color(parts::dim(theme, 0.95)).of(line));
         }
     });
+    deck.rect
 }
 
 fn time(state: &AppState) -> String {
@@ -153,7 +203,8 @@ fn battery(state: &AppState) -> Option<String> {
 }
 
 /// The card of the tall styles: the clock, and below it every button with its name.
-fn tall_card(p: &mut Part, state: &mut AppState, theme: &Theme, columns: usize) {
+/// Returns where the eye and the keyboard are.
+fn tall_card(p: &mut Part, state: &mut AppState, theme: &Theme, columns: usize) -> [Rect; 2] {
     let area = p.room();
     let narrow = columns < 6;
     let (bright, dim) = (parts::text(theme, 1.0), parts::dim(theme, 0.95));
@@ -188,11 +239,15 @@ fn tall_card(p: &mut Part, state: &mut AppState, theme: &Theme, columns: usize) 
         (Icon::Settings, "wrist_menu.open_settings", "", state.settings_open),
     ];
     let top = clock.bottom + 8.0;
+    let mut places = [Rect::NONE; 2];
     let cell = xy(area.width() / columns as f32, (area.bottom - top) / buttons.len().div_ceil(columns) as f32);
     for (i, (icon, name, hint, on)) in buttons.into_iter().enumerate() {
         let min = xy(area.left + cell.x * (i % columns) as f32, top + cell.y * (i / columns) as f32);
         let r = Rect::new(min, cell);
         let place = Rect::new(xy(r.middle().x - 23.0, r.top), Xy::both(46.0));
+        if let Some(kept) = places.get_mut(i) {
+            *kept = place;
+        }
         let hint = if hint.is_empty() { "" } else { state.t(hint) };
         let icon = p.at(place, |p| icon_button(p, theme, icon, 46.0, hint, on));
         let name_at = Rect::corners(xy(r.left, place.bottom), r.right_bottom());
@@ -210,6 +265,7 @@ fn tall_card(p: &mut Part, state: &mut AppState, theme: &Theme, columns: usize) 
             }
         }
     }
+    places
 }
 
 fn first_extra(state: &AppState) -> WristMenuExtra {
@@ -339,13 +395,19 @@ fn perf(p: &mut Part, state: &AppState, theme: &Theme) {
 
 /// Overlay tools, one row: keyboard and recenter (icon + label, both clickable), and at the
 /// right end "+" to add a panel.
-fn tools(p: &mut Part, state: &mut AppState, theme: &Theme) {
+/// Returns where the keyboard is.
+fn tools(p: &mut Part, state: &mut AppState, theme: &Theme) -> Rect {
+    let mut keyboard = Rect::NONE;
     p.gaps.gap.x = 8.0;
     for (icon, key, action, active) in [
         (Icon::Keyboard, "wrist_menu.open_keyboard", UiAction::ToggleKeyboard, state.keyboard_open),
         (Icon::Recenter, "wrist_menu.recenter", UiAction::Recenter, false),
     ] {
+        let sign = icon;
         let icon = icon_button(p, theme, icon, 40.0, "", active);
+        if matches!(sign, Icon::Keyboard) {
+            keyboard = icon.rect;
+        }
         let name = label_as(p, React::Click, Style::size(14.0).of(state.t(key)));
         if icon.clicked || name.clicked {
             state.push_action(action);
@@ -357,6 +419,7 @@ fn tools(p: &mut Part, state: &mut AppState, theme: &Theme) {
     if icon_button(p, theme, Icon::Plus, 40.0, state.t("wrist_menu.add_panel"), open).clicked {
         toggle_add_panel(state);
     }
+    keyboard
 }
 
 fn notifications(p: &mut Part, state: &mut AppState, theme: &Theme) {
