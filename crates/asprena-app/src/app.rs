@@ -817,15 +817,20 @@ impl App {
         !self.desktop_only() && !self.hmd_standby()
     }
 
-    /// True while SteamVR is connected and nothing of Asprena can be seen or is about to be:
-    /// no surface, no plugin's screen, no closing animation, no window on the desktop.
-    fn nothing_shown(&self) -> bool {
+    /// True while SteamVR is connected and nothing of Asprena moves or is about to: only panels
+    /// are shown, if anything (no plugin's screen, no animation, no window on the desktop), and
+    /// with one shown, neither hand works Asprena.
+    fn nothing_moves(&self) -> bool {
         let s = &self.state;
+        let panels = (0..s.cfg.panels.len()).filter(|i| s.panel_on_show(*i)).count();
         self.vr_live()
             && !self.render_without_vr
             && !self.desktop_drawable()
-            && self.deck.specs.is_empty()
-            && self.deck.animator.anims.is_empty()
+            // The panels of this tick's layout, all of them open.
+            && self.deck.specs.len() == panels
+            && self.deck.specs.iter().all(|s| matches!(s.id, crate::state::SurfaceId::Panel(_)))
+            && self.deck.animator.anims.values().all(|a| a.open && a.shown >= 1.0)
+            && (panels == 0 || self.vr.as_ref().is_some_and(|vr| vr.hands_idle) && !self.capture.between_polls())
             && self.deck.plugin_screens.is_empty()
             && self.konami.is_none()
             && self.uac.active_rect().is_none()
@@ -834,12 +839,13 @@ impl App {
             && !s.settings_open
             && !s.wrist_menu_visible()
             && s.journal.toasts().is_empty()
-            && !(0..s.cfg.panels.len()).any(|i| s.panel_on_show(i))
     }
 
     /// How many times a second the loop runs while SteamVR is connected.
     pub fn loop_fps(&self) -> u32 {
-        loop_fps(self.state.cfg.performance.target_fps, self.nothing_shown() && !self.just_pressed())
+        let cfg = &self.state.cfg;
+        let still = self.nothing_moves() && !self.just_pressed();
+        loop_fps(cfg.performance.target_fps, still.then_some(if self.deck.specs.is_empty() { STILL_FPS } else { cfg.capture.target_fps }))
     }
 
     /// A button was pressed a moment ago: a second press may follow.
@@ -3114,16 +3120,18 @@ pub fn isolated() -> bool {
     std::env::var_os("ASPRENA_ISOLATED").is_some()
 }
 
-/// How often the loop runs while nothing is shown: only the controllers are read then, for
-/// the button or the look that opens something. A press shorter than a tick can be missed.
-const NOTHING_SHOWN_FPS: u32 = 30;
+/// How often the loop runs at least while nothing moves: the controllers are read for the button
+/// or the look that opens something. A press shorter than a tick can be missed.
+const STILL_FPS: u32 = 30;
 /// So long after a press (longer if a double press may take longer) the loop runs at its
 /// full rate, for the second one of a double press.
 const AFTER_PRESS: Duration = Duration::from_millis(600);
 
-fn loop_fps(target: u32, nothing_shown: bool) -> u32 {
+/// `still`: nothing moves but the pictures of the panels, so many times a second. The loop then
+/// runs at a multiple of that: at another rate they would come unevenly.
+fn loop_fps(target: u32, still: Option<u32>) -> u32 {
     let target = target.clamp(30, 144);
-    if nothing_shown { target.min(NOTHING_SHOWN_FPS) } else { target }
+    still.map_or(target, |pictures| target.min(pictures.max(5) * STILL_FPS.div_ceil(pictures.max(5))))
 }
 
 /// Advances a panel's capture timestamp by one `interval` to avoid phase drift
@@ -3202,11 +3210,13 @@ mod tests {
     }
 
     #[test]
-    fn the_loop_is_slower_only_while_nothing_is_shown() {
-        assert_eq!(loop_fps(60, false), 60);
-        assert_eq!(loop_fps(90, true), NOTHING_SHOWN_FPS);
-        assert_eq!(loop_fps(30, true), 30);
-        assert_eq!((loop_fps(10, false), loop_fps(240, false)), (30, 144));
+    fn the_loop_is_slower_only_while_nothing_moves() {
+        assert_eq!(loop_fps(60, None), 60);
+        assert_eq!(loop_fps(90, Some(30)), 30);
+        assert_eq!(loop_fps(30, Some(30)), 30);
+        assert_eq!((loop_fps(10, None), loop_fps(240, None)), (30, 144));
+        // In step with the pictures of the panels.
+        assert_eq!([5, 24, 45, 60, 144].map(|pictures| loop_fps(90, Some(pictures))), [30, 48, 45, 60, 90]);
         // The second press of a double press is still read at the full rate.
         assert!(AFTER_PRESS > Duration::from_millis(asprena_core::config::InputConfig::default().double_press_ms));
     }
