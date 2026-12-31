@@ -1,0 +1,17 @@
+# Dependabot: proposes dependency updates as pull requests.
+# Taken in when they make Asprena lighter, or fix something. After taking one: tools/gen-notices.py.
+version: 2
+updates:
+  - package-ecosystem: "cargo"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "saturday"
+      timezone: "Asia/Tokyo"
+    open-pull-requests-limit: 10
+    groups:
+      # Minor and patch updates of all crates in one PR, so the list stays short.
+      cargo-minor-patch:
+        update-types:
+          - "minor"
+          - "patch"
