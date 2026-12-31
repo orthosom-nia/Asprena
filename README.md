@@ -18,7 +18,7 @@ SteamVR の中に、PC の画面・手首メニュー・キーボードを出す
 *Asprena is a lightweight SteamVR overlay that shows your desktop, a wrist menu and a PC keyboard in VR. The app itself is available in English and Japanese; the documents are in Japanese. Issues in English are welcome.*
 
 > [!NOTE]
-> **ベータ版です。** まだ作者の環境でしか試しておらず、ほかの PC・ヘッドセット・コントローラーでは未検証です。安定版はまだありません。不具合は [issue](https://github.com/orthosom-nia/Asprena/issues) で知らせてください。返事には時間がかかることがあります。
+> **ベータ版です。** 自動の試験を通してから出していますが、VR で使ってみる前に出すこともあります。作者の環境以外の PC・ヘッドセット・コントローラーでは未検証です。安定版はまだありません。不具合は [issue](https://github.com/orthosom-nia/Asprena/issues) で知らせてください。返事には時間がかかることがあります。
 
 ## できること
 

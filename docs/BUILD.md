@@ -13,6 +13,8 @@
 
 試験・ビルド・パッケージ作りまで行い、`dist\Asprena\` と `dist\Asprena-<版>-windows-x64.zip`（と SHA-256）を作ります。`dist\Asprena\` は毎回作り直されます。
 
+公開する版は `.\build.ps1 -Release` で作ります。本体の試験と、ヘッドセットなしの SteamVR での試験（[`tools/vrtest`](../tools/vrtest/README_ja.md)）も通らないと、zip を作りません。SteamVR を終えてから動かします。
+
 試すだけなら、次で足ります。
 
 ```powershell
