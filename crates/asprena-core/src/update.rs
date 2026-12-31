@@ -8,6 +8,9 @@ use crate::install::newer;
 
 /// The signed text beside each release's zip.
 pub const INFO_NAME: &str = "asprena-update.txt";
+/// The zip in each release after 0.1.0-beta.2. The same name in every version: links and
+/// download counts keep working.
+pub const RELEASE_ZIP: &str = "Asprena-windows-x64.zip";
 /// The largest zip taken.
 pub const MAX_ZIP: u64 = 256 << 20;
 const FIRST_LINE: &str = "asprena-update 1";
@@ -65,13 +68,6 @@ pub struct Info {
     pub version: String,
     pub size: u64,
     pub sha256: String,
-}
-
-impl Info {
-    /// The file name of the zip in the release (tools/package.ps1).
-    pub fn zip_name(&self) -> String {
-        format!("Asprena-{}-windows-x64.zip", self.version)
-    }
 }
 
 /// Splits the text into the part that is signed and the signature (r and s).
@@ -151,8 +147,7 @@ mod tests {
         let text = format!("{signed}signature {}\n", "0f".repeat(64));
         let (part, signature) = split_signed(&text).unwrap();
         assert_eq!((part, signature), (signed.as_str(), [0x0f; 64]));
-        let info = parse_info(part).unwrap();
-        assert_eq!(info.zip_name(), "Asprena-0.2.0-beta.1-windows-x64.zip");
+        assert_eq!(parse_info(part).unwrap().version, "0.2.0-beta.1");
         for bad in [
             signed.replace("update 1", "update 2"),
             signed.replace("0.2.0-beta.1", "../x"),

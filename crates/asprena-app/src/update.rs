@@ -21,7 +21,7 @@ use std::time::{Duration, Instant};
 use anyhow::{anyhow, bail, Context, Result};
 use asprena_core::config::{AppPaths, GeneralConfig};
 use asprena_core::install::{in_package, newer, Kind, HANDED_ARG, REQUIRED_ENTRIES};
-use asprena_core::update::{newest_in_feed, parse_info, split_signed, unhex, Channel, Info, Mode, INFO_NAME};
+use asprena_core::update::{newest_in_feed, parse_info, split_signed, unhex, Channel, Info, Mode, INFO_NAME, RELEASE_ZIP};
 
 use crate::install;
 
@@ -291,8 +291,8 @@ fn copy_signed(mut from: &std::fs::File, to: impl Write, info: &Info) -> Result<
 
 fn fetch_zip(info: &Info, to: impl Write) -> Result<()> {
     let mut to = Hashed::new(to)?;
-    if !fetch(&format!("{RELEASES}/download/v{}/{}", info.version, info.zip_name()), info.size, &mut to)? {
-        bail!("the release has no {}", info.zip_name());
+    if !fetch(&format!("{RELEASES}/download/v{}/{RELEASE_ZIP}", info.version), info.size, &mut to)? {
+        bail!("the release has no {RELEASE_ZIP}");
     }
     to.check(info)
 }
