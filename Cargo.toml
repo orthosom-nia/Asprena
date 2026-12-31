@@ -3,7 +3,7 @@ resolver = "2"
 members = ["crates/asprena-core", "crates/asprena-app", "crates/asprena-gui", "crates/asprena-uac", "crates/asprena-plugin", "stdplugins/udp", "stdplugins/vrchat", "tests/plugins/web"]
 
 [workspace.package]
-version = "0.1.0-beta.1"
+version = "0.1.0-beta.2"
 edition = "2021"
 rust-version = "1.88"
 license = "GPL-3.0-or-later" # and LICENSE-EXCEPTIONS.md

@@ -14,11 +14,17 @@ struct Version {
 }
 
 /// The newest first. Only versions that were made public, and only what a user notices.
-const VERSIONS: &[Version] = &[Version {
-    name: "0.1.0-beta.1",
-    date: "2026-12-31",
-    changes: &[("The first public beta.", "最初のベータ版です。")],
-}];
+const VERSIONS: &[Version] = &[
+    Version {
+        name: "0.1.0-beta.2",
+        date: "2026-12-31",
+        changes: &[
+            ("The tutorial is new: it goes on when you have done what it asks for.", "チュートリアルを作り直しました。実際に操作すると、次へ進みます。"),
+            ("Asprena uses less CPU and GPU while panels are shown.", "パネルを出している間の、CPU と GPU の負荷を減らしました。"),
+        ],
+    },
+    Version { name: "0.1.0-beta.1", date: "2026-12-31", changes: &[("The first public beta.", "最初のベータ版です。")] },
+];
 
 pub fn changelog(p: &mut Part, state: &mut AppState, theme: &Theme) {
     p.row(|p| {
