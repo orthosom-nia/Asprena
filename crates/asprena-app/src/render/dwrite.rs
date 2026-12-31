@@ -13,7 +13,8 @@ use std::ffi::c_void;
 
 use asprena_gui::text::{Family, GlyphImage, GlyphKey, PixelStyle, Shaped, ShapedGlyph, Shaper};
 use windows::core::{w, Interface, Result, GUID, HRESULT, IUnknown, IUnknown_Vtbl};
-use windows::Win32::Foundation::{BOOL, E_NOINTERFACE, S_OK};
+use windows::core::BOOL;
+use windows::Win32::Foundation::{E_NOINTERFACE, S_OK};
 use windows::Win32::Graphics::DirectWrite::*;
 
 pub struct DirectWrite {

@@ -223,7 +223,7 @@ impl WaveOutPool {
                     self.voices.remove(drop_idx);
                 }
                 let mut handle = HWAVEOUT::default();
-                let r = unsafe { waveOutOpen(Some(&mut handle), WAVE_MAPPER, &format, 0, 0, CALLBACK_NULL) };
+                let r = unsafe { waveOutOpen(Some(&mut handle), WAVE_MAPPER, &format, None, None, CALLBACK_NULL) };
                 if r != 0 {
                     return false;
                 }
@@ -328,7 +328,8 @@ fn sound_thread(rx: Receiver<(PathBuf, f32)>) {
     };
     // Whether this thread still has a window (a player's, even after Close).
     let has_window = || unsafe {
-        use windows::Win32::Foundation::{BOOL, HWND, LPARAM};
+        use windows::core::BOOL;
+        use windows::Win32::Foundation::{HWND, LPARAM};
         use windows::Win32::System::Threading::GetCurrentThreadId;
         use windows::Win32::UI::WindowsAndMessaging::EnumThreadWindows;
         unsafe extern "system" fn found(_: HWND, l: LPARAM) -> BOOL {
@@ -541,7 +542,8 @@ mod tests {
     #[test]
     #[ignore]
     fn sounds_leave_no_hung_windows() {
-        use windows::Win32::Foundation::{BOOL, HWND, LPARAM};
+        use windows::core::BOOL;
+        use windows::Win32::Foundation::{HWND, LPARAM};
         use windows::Win32::UI::WindowsAndMessaging::{
             EnumWindows, GetWindowThreadProcessId, IsHungAppWindow,
         };
@@ -750,7 +752,7 @@ fn poll_thread(
                 }
                 *com_init = true;
             }
-            match Manager::RequestAsync().and_then(|op| op.get()) {
+            match Manager::RequestAsync().and_then(|op| op.join()) {
                 Ok(m) => {
                     *manager = Some(m);
                     retry.record_success();
@@ -765,7 +767,7 @@ fn poll_thread(
         }
         manager.as_ref()
     }
-    let ticks = |t: windows::Foundation::TimeSpan| t.Duration as f32 / 10_000_000.0;
+    let ticks = |t: windows::Foundation::TimeSpan| t.duration as f32 / 10_000_000.0;
     let mut last: Option<(String, String, String, bool, i32, i32)> = None;
     let mut sys = crate::sysload::Sampler::default();
     let mut last_sys_step: Option<Instant> = None;
@@ -781,7 +783,7 @@ fn poll_thread(
                         MediaCommand::Next => s.TrySkipNextAsync(),
                         MediaCommand::Previous => s.TrySkipPreviousAsync(),
                     };
-                    let _ = r.and_then(|op| op.get());
+                    let _ = r.and_then(|op| op.join());
                 }
             }
             ran_cmd = true;
@@ -833,7 +835,7 @@ fn poll_thread(
                 let np = match m.GetCurrentSession() {
                     Err(_) => NowPlaying::default(),
                     Ok(s) => {
-                        let props = s.TryGetMediaPropertiesAsync().and_then(|op| op.get()).ok();
+                        let props = s.TryGetMediaPropertiesAsync().and_then(|op| op.join()).ok();
                         let timeline = s.GetTimelineProperties().ok();
                         let start = timeline.as_ref().and_then(|t| t.StartTime().ok()).map_or(0.0, ticks);
                         let end = timeline.as_ref().and_then(|t| t.EndTime().ok()).map_or(0.0, ticks);

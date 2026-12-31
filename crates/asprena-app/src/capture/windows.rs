@@ -4,7 +4,7 @@ use std::mem::size_of;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use ::windows::Win32::Foundation::BOOL;
+use ::windows::core::BOOL;
 use ::windows::Win32::Foundation::{HWND, LPARAM, RECT, TRUE};
 use ::windows::Win32::Graphics::Direct3D11::*;
 use ::windows::Win32::Graphics::Dxgi::Common::{DXGI_FORMAT_B8G8R8A8_UNORM, DXGI_SAMPLE_DESC};
@@ -36,7 +36,7 @@ pub struct WgcCapture {
     pool: Direct3D11CaptureFramePool,
     session: GraphicsCaptureSession,
     item: GraphicsCaptureItem,
-    closed_token: Option<windows::Foundation::EventRegistrationToken>,
+    closed_token: Option<i64>,
     /// Set by the item's Closed event (the window closed, the monitor went away).
     closed: Arc<std::sync::atomic::AtomicBool>,
     /// Size the frame pool was made for; Recreated when the content size changes.
@@ -331,7 +331,7 @@ impl WgcCapture {
         unsafe {
             if let Some(d) = &self.hang {
                 let h = HWND(d.hwnd as *mut c_void);
-                if IsWindow(h).as_bool() && IsWindowVisible(h).as_bool() {
+                if IsWindow(Some(h)).as_bool() && IsWindowVisible(h).as_bool() {
                     return;
                 }
                 self.hang = None;
@@ -680,7 +680,7 @@ impl GdiCapture {
     fn drop_mem(&mut self) {
         if let Some((mem, bmp)) = self.mem.take() {
             unsafe {
-                let _ = DeleteObject(bmp);
+                let _ = DeleteObject(bmp.into());
                 let _ = DeleteDC(mem);
             }
         }
@@ -753,7 +753,7 @@ impl GdiCapture {
                 return Err(anyhow!("GetDC failed"));
             }
             if self.mem.is_none() {
-                let mem = CreateCompatibleDC(screen);
+                let mem = CreateCompatibleDC(Some(screen));
                 if mem.is_invalid() {
                     ReleaseDC(None, screen);
                     return Err(anyhow!("CreateCompatibleDC failed"));
@@ -767,14 +767,14 @@ impl GdiCapture {
                 self.mem = Some((mem, bmp));
             }
             let (mem, bmp) = self.mem.unwrap();
-            let old = SelectObject(mem, bmp);
+            let old = SelectObject(mem, bmp.into());
             let ok = BitBlt(
                 mem,
                 0,
                 0,
                 self.width as i32,
                 self.height as i32,
-                screen,
+                Some(screen),
                 self.monitor_origin.0,
                 self.monitor_origin.1,
                 SRCCOPY,
@@ -965,7 +965,7 @@ fn same_window(hwnd: isize, process: &str) -> bool {
     let known = known.get_or_insert_with(HashMap::new);
     unsafe {
         let h = HWND(hwnd as *mut c_void);
-        if !IsWindow(h).as_bool() {
+        if !IsWindow(Some(h)).as_bool() {
             known.remove(&hwnd);
             return false;
         }
@@ -1000,7 +1000,7 @@ pub fn window_gone(source: &CaptureSource) -> bool {
 pub fn own_window_title(hwnd: u64) -> Option<String> {
     unsafe {
         let hwnd = HWND(hwnd as isize as *mut _);
-        if !IsWindow(hwnd).as_bool() {
+        if !IsWindow(Some(hwnd)).as_bool() {
             return None;
         }
         let mut pid = 0u32;
@@ -1076,7 +1076,7 @@ fn enumerate_monitors() -> Result<Vec<Mon>> {
                 if id.is_empty() {
                     continue;
                 }
-                if dd.StateFlags & DISPLAY_DEVICE_ACTIVE != 0 {
+                if dd.StateFlags.contains(DISPLAY_DEVICE_ACTIVE) {
                     device = Some(id);
                     break;
                 }

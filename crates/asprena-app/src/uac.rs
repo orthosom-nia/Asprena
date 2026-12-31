@@ -182,7 +182,7 @@ fn owned_by_system(h: HANDLE) -> bool {
             return false;
         }
         let ok = !owner.0.is_null() && IsWellKnownSid(owner, WinLocalSystemSid).as_bool();
-        let _ = LocalFree(HLOCAL(sd.0));
+        let _ = LocalFree(Some(HLOCAL(sd.0)));
         ok
     }
 }

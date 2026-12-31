@@ -308,7 +308,7 @@ fn make_key() -> Result<()> {
         RegCreateKeyExW(
             HKEY_LOCAL_MACHINE,
             &HSTRING::from(REG_KEY),
-            0,
+            Some(0),
             PCWSTR::null(),
             REG_OPTION_NON_VOLATILE,
             KEY_ALL_ACCESS,
@@ -325,7 +325,7 @@ fn make_key() -> Result<()> {
                 sd,
             )
             .ok();
-            let _ = LocalFree(HLOCAL(sd.0));
+            let _ = LocalFree(Some(HLOCAL(sd.0)));
             r
         });
         let _ = RegCloseKey(key);

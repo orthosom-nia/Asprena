@@ -18,9 +18,9 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use asprena_core::uac::{pipe_name, ToClient, ToHelper, IDLE_EXIT_CODE, IDLE_EXIT_MS, MAX_MESSAGE, VERSION};
-use windows::core::HSTRING;
+use windows::core::{BOOL, HSTRING};
 use windows::Win32::Foundation::{
-    CloseHandle, BOOL, ERROR_BROKEN_PIPE, ERROR_IO_PENDING, ERROR_MORE_DATA, ERROR_PIPE_CONNECTED, HANDLE, HWND,
+    CloseHandle, ERROR_BROKEN_PIPE, ERROR_IO_PENDING, ERROR_MORE_DATA, ERROR_PIPE_CONNECTED, HANDLE, HWND,
     INVALID_HANDLE_VALUE, LPARAM, RECT, WAIT_OBJECT_0,
 };
 use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST};
@@ -109,7 +109,7 @@ pub fn run() -> i32 {
         )
     };
     if pipe == INVALID_HANDLE_VALUE || pipe.is_invalid() {
-        info!("CreateNamedPipe: {}", windows::core::Error::from_win32());
+        info!("CreateNamedPipe: {}", windows::core::Error::from_thread());
         return 6;
     }
     if let Err(e) = sec::publish_pipe(session, id) {
@@ -690,7 +690,7 @@ unsafe extern "system" fn find_dialog(h: HWND, l: LPARAM) -> BOOL {
 fn dialog_monitor(desk: HDESK, pids: &[u32]) -> Option<RECT> {
     let mut f = Find { pids, found: None };
     unsafe {
-        let _ = EnumDesktopWindows(desk, Some(find_dialog), LPARAM(&mut f as *mut _ as isize));
+        let _ = EnumDesktopWindows(Some(desk), Some(find_dialog), LPARAM(&mut f as *mut _ as isize));
     }
     f.found
 }

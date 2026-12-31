@@ -21,7 +21,7 @@ const SIZE: (i32, i32) = (400, 300);
 unsafe extern "system" fn wndproc(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
     match msg {
         WM_TIMER => {
-            let _ = InvalidateRect(h, None, false);
+            let _ = InvalidateRect(Some(h), None, false);
         }
         WM_PAINT => {
             // Red and green stay, blue changes, so that there is always a new picture.
@@ -33,7 +33,7 @@ unsafe extern "system" fn wndproc(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
             let blue = (N.fetch_add(8, Ordering::Relaxed) % 200) << 16;
             let b = CreateSolidBrush(COLORREF(200 | 40 << 8 | blue));
             FillRect(dc, &r, b);
-            let _ = DeleteObject(b);
+            let _ = DeleteObject(b.into());
             let _ = EndPaint(h, &ps);
             return LRESULT(0);
         }
@@ -54,7 +54,7 @@ fn window_child() {
         let ex = WS_EX_TOPMOST | WS_EX_NOACTIVATE;
         let h = CreateWindowExW(ex, w!("AsprenaTestWindow"), &HSTRING::from(title), WS_POPUP | WS_MINIMIZEBOX, 60, 60, SIZE.0, SIZE.1, None, None, None, None).unwrap();
         let _ = ShowWindow(h, SW_SHOWNOACTIVATE);
-        SetTimer(h, 1, 50, None);
+        SetTimer(Some(h), 1, 50, None);
         let mut m = MSG::default();
         while GetMessageW(&mut m, None, 0, 0).as_bool() {
             DispatchMessageW(&m);
@@ -131,7 +131,7 @@ fn run(m: &mut CaptureManager, panel: &PanelConfig, wgc: bool, ms: u64) -> (u32,
 fn device() -> Option<windows::Win32::Graphics::Direct3D11::ID3D11Device> {
     use windows::Win32::Graphics::{Direct3D::D3D_DRIVER_TYPE_HARDWARE, Direct3D11::*};
     let mut device = None;
-    unsafe { D3D11CreateDevice(None, D3D_DRIVER_TYPE_HARDWARE, None, D3D11_CREATE_DEVICE_BGRA_SUPPORT, None, D3D11_SDK_VERSION, Some(&mut device), None, None) }.unwrap();
+    unsafe { D3D11CreateDevice(None, D3D_DRIVER_TYPE_HARDWARE, Default::default(), D3D11_CREATE_DEVICE_BGRA_SUPPORT, None, D3D11_SDK_VERSION, Some(&mut device), None, None) }.unwrap();
     device
 }
 
@@ -183,7 +183,7 @@ fn follow(wgc: bool) {
     println!("opened again: {n} pictures {:?}", m.error("p"));
     assert!(n > 5 && m.error("p").is_none());
 
-    unsafe { PostMessageW(p.hwnd, WM_CLOSE, WPARAM(0), LPARAM(0)).unwrap() };
+    unsafe { PostMessageW(Some(p.hwnd), WM_CLOSE, WPARAM(0), LPARAM(0)).unwrap() };
     std::thread::sleep(Duration::from_millis(300));
     let _ = run(&mut m, &panel, wgc, 1000);
     println!("closed: {:?}", m.error("p"));

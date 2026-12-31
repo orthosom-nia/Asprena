@@ -82,8 +82,7 @@ fn signed_by(key: &[u8; 64], hash: &[u8; 32], signature: &[u8; 64]) -> bool {
     blob.extend(key);
     unsafe {
         let mut handle = BCRYPT_KEY_HANDLE::default();
-        let none = BCRYPT_KEY_HANDLE::default();
-        if BCryptImportKeyPair(BCRYPT_ECDSA_P256_ALG_HANDLE, none, BCRYPT_ECCPUBLIC_BLOB, &mut handle, &blob, 0).is_err() {
+        if BCryptImportKeyPair(BCRYPT_ECDSA_P256_ALG_HANDLE, None, BCRYPT_ECCPUBLIC_BLOB, &mut handle, &blob, 0).is_err() {
             return false;
         }
         let ok = BCryptVerifySignature(handle, None, hash, signature, BCRYPT_FLAGS(0)).is_ok();
@@ -320,7 +319,7 @@ fn fetch(url: &str, limit: u64, to: &mut dyn Write) -> Result<bool> {
             }
         }
     }
-    let opened = |h: *mut std::ffi::c_void| if h.is_null() { Err(windows::core::Error::from_win32()) } else { Ok(Handle(h)) };
+    let opened = |h: *mut std::ffi::c_void| if h.is_null() { Err(windows::core::Error::from_thread()) } else { Ok(Handle(h)) };
     let (secure, rest) = match url.strip_prefix("https://") {
         Some(rest) => (true, rest),
         None => (false, url.strip_prefix("http://").ok_or_else(|| anyhow!("bad address"))?),

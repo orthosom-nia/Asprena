@@ -209,7 +209,7 @@ impl Tray {
         let big = load(SM_CXICON)?;
         for (which, icon) in [(ICON_SMALL, icon.handle), (ICON_BIG, big.handle)] {
             unsafe {
-                let _ = SendMessageW(hwnd, WM_SETICON, WPARAM(which as usize), LPARAM(icon.0 as isize));
+                let _ = SendMessageW(hwnd, WM_SETICON, Some(WPARAM(which as usize)), Some(LPARAM(icon.0 as isize)));
             }
         }
         let menu_owner = unsafe {
@@ -297,12 +297,12 @@ impl Tray {
                 TPM_RETURNCMD | TPM_RIGHTBUTTON,
                 pt.x,
                 pt.y,
-                0,
+                Some(0),
                 menu_owner,
                 None,
             );
             let _ = DestroyMenu(menu);
-            let _ = PostMessageW(menu_owner, WM_NULL, WPARAM(0), LPARAM(0));
+            let _ = PostMessageW(Some(menu_owner), WM_NULL, WPARAM(0), LPARAM(0));
             if cmd.0 == 0 {
                 None
             } else {
@@ -526,7 +526,7 @@ impl Audio {
                     voices.remove(oldest);
                 }
                 let mut handle = HWAVEOUT::default();
-                let r = unsafe { waveOutOpen(Some(&mut handle), WAVE_MAPPER, f, 0, 0, CALLBACK_NULL) };
+                let r = unsafe { waveOutOpen(Some(&mut handle), WAVE_MAPPER, f, None, None, CALLBACK_NULL) };
                 if r != 0 {
                     return false;
                 }
@@ -666,7 +666,7 @@ impl Platform {
                 oh,
                 None,
                 None,
-                hinstance,
+                Some(hinstance),
                 None,
             )?;
             // In admin mode, a normal second start still has to open this
@@ -762,7 +762,7 @@ impl Platform {
     pub fn clipboard_set(&mut self, text: &str) {
         let mut stored = false;
         unsafe {
-            if OpenClipboard(self.hwnd).is_err() {
+            if OpenClipboard(Some(self.hwnd)).is_err() {
                 return;
             }
             let _ = EmptyClipboard();
@@ -774,10 +774,10 @@ impl Platform {
                     std::ptr::copy_nonoverlapping(wide.as_ptr(), ptr as *mut u16, wide.len());
                     let _ = GlobalUnlock(mem);
                     // On success the clipboard owns the memory.
-                    stored = SetClipboardData(CF_UNICODETEXT.0 as u32, HANDLE(mem.0)).is_ok();
+                    stored = SetClipboardData(CF_UNICODETEXT.0 as u32, Some(HANDLE(mem.0))).is_ok();
                 }
                 if !stored {
-                    let _ = windows::Win32::Foundation::GlobalFree(mem);
+                    let _ = windows::Win32::Foundation::GlobalFree(Some(mem));
                 }
             }
             let _ = CloseClipboard();
@@ -790,7 +790,7 @@ impl Platform {
 
     pub fn clipboard_get(&mut self) -> Option<String> {
         unsafe {
-            if OpenClipboard(self.hwnd).is_err() {
+            if OpenClipboard(Some(self.hwnd)).is_err() {
                 return self.clipboard.clone();
             }
             let handle = GetClipboardData(CF_UNICODETEXT.0 as u32).ok();
@@ -984,7 +984,7 @@ impl Platform {
             // To the top without waiting for the app (BringWindowToTop waits).
             let _ = SetWindowPos(
                 h,
-                HWND_TOP,
+                Some(HWND_TOP),
                 0,
                 0,
                 0,
@@ -1066,7 +1066,7 @@ impl Platform {
             // The stand-in may be gone and its HWND recycled by another
             // window since the press started: only press a Ghost.
             let mut class = [0u16; 16];
-            let n = if IsWindow(h).as_bool() {
+            let n = if IsWindow(Some(h)).as_bool() {
                 GetClassNameW(h, &mut class).max(0) as usize
             } else {
                 0
@@ -1081,7 +1081,7 @@ impl Platform {
                 HTMAXBUTTON => SC_MAXIMIZE,
                 _ => SC_CLOSE,
             };
-            if PostMessageW(h, WM_SYSCOMMAND, WPARAM(cmd as usize), LPARAM(0)).is_err() {
+            if PostMessageW(Some(h), WM_SYSCOMMAND, WPARAM(cmd as usize), LPARAM(0)).is_err() {
                 log::warn!("ghost: Windows did not take the button press on {ghost:#x}");
             }
         }
@@ -1154,7 +1154,7 @@ impl Platform {
         unsafe {
             let mut key = HKEY::default();
             let path = windows::core::w!("Software\\Microsoft\\Windows\\CurrentVersion\\Run");
-            let opened = RegOpenKeyExW(HKEY_CURRENT_USER, path, 0, KEY_SET_VALUE, &mut key);
+            let opened = RegOpenKeyExW(HKEY_CURRENT_USER, path, Some(0), KEY_SET_VALUE, &mut key);
             if opened.is_err() {
                 log::warn!("sign-in check: cannot open the Run key: error {}", opened.0);
                 return;
@@ -1174,7 +1174,7 @@ impl Platform {
                         if let Ok(w) = to_wide(&entry) {
                             let bytes =
                                 std::slice::from_raw_parts(w.as_ptr() as *const u8, w.len() * 2);
-                            let written = RegSetValueExW(key, name, 0, REG_SZ, Some(bytes));
+                            let written = RegSetValueExW(key, name, Some(0), REG_SZ, Some(bytes));
                             if written.is_err() {
                                 log::warn!(
                                     "sign-in check: cannot write the Run value: error {}",
@@ -1478,19 +1478,19 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
     match msg {
         WM_PAINT => {
             deliver(Event::Paint);
-            let _ = ValidateRect(hwnd, None);
+            let _ = ValidateRect(Some(hwnd), None);
             LRESULT(0)
         }
         WM_ERASEBKGND => LRESULT(1),
         WM_ENTERSIZEMOVE => {
             unsafe {
-                SetTimer(hwnd, TICK_TIMER, 1000 / fps(), None);
+                SetTimer(Some(hwnd), TICK_TIMER, 1000 / fps(), None);
             }
             DefWindowProcW(hwnd, msg, wparam, lparam)
         }
         WM_EXITSIZEMOVE => {
             unsafe {
-                let _ = KillTimer(hwnd, TICK_TIMER);
+                let _ = KillTimer(Some(hwnd), TICK_TIMER);
             }
             DefWindowProcW(hwnd, msg, wparam, lparam)
         }
@@ -1499,13 +1499,13 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
         // opened from a panel in VR froze VR and could not be closed.
         WM_ENTERMENULOOP => {
             unsafe {
-                SetTimer(hwnd, TICK_TIMER, 1000 / fps(), None);
+                SetTimer(Some(hwnd), TICK_TIMER, 1000 / fps(), None);
             }
             DefWindowProcW(hwnd, msg, wparam, lparam)
         }
         WM_EXITMENULOOP => {
             unsafe {
-                let _ = KillTimer(hwnd, TICK_TIMER);
+                let _ = KillTimer(Some(hwnd), TICK_TIMER);
             }
             DefWindowProcW(hwnd, msg, wparam, lparam)
         }
@@ -1543,7 +1543,7 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
                         };
                         unsafe {
                             let _ =
-                                PostMessageW(hwnd, WM_SYSCOMMAND, WPARAM(cmd as usize), LPARAM(0));
+                                PostMessageW(Some(hwnd), WM_SYSCOMMAND, WPARAM(cmd as usize), LPARAM(0));
                         }
                     }
                     return LRESULT(0);
@@ -1566,7 +1566,7 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
             let pressed = FRAME_RIGHT_PRESS.with(|p| p.take());
             if pressed && unsafe { GetMessageExtraInfo() }.0 as usize == INJECTED_MARK {
                 unsafe {
-                    let _ = PostMessageW(hwnd, WM_CONTEXTMENU, WPARAM(hwnd.0 as usize), lparam);
+                    let _ = PostMessageW(Some(hwnd), WM_CONTEXTMENU, WPARAM(hwnd.0 as usize), lparam);
                 }
                 return LRESULT(0);
             }
@@ -1709,11 +1709,11 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
                         return LRESULT(0);
                     };
                     unsafe {
-                        SetTimer(hwnd, TICK_TIMER, 1000 / fps(), None);
+                        SetTimer(Some(hwnd), TICK_TIMER, 1000 / fps(), None);
                     }
                     let cmd = Tray::menu(owner, labels);
                     unsafe {
-                        let _ = KillTimer(hwnd, TICK_TIMER);
+                        let _ = KillTimer(Some(hwnd), TICK_TIMER);
                     }
                     if let Some(cmd) = cmd {
                         deliver(Event::Tray(cmd));
@@ -1740,7 +1740,8 @@ fn to_wide(s: &OsStr) -> Result<Vec<u16>> {
 
 /// The largest visible top-level window of a process.
 fn main_window_of(pid: u32) -> Option<isize> {
-    use windows::Win32::Foundation::{BOOL, RECT, TRUE};
+    use windows::core::BOOL;
+    use windows::Win32::Foundation::{RECT, TRUE};
     struct Find {
         pid: u32,
         best: Option<(isize, i64)>,
@@ -2100,7 +2101,7 @@ pub fn single_instance(config_dir: &std::path::Path) -> Option<InstanceGuard> {
 pub fn show_running_instance() {
     unsafe {
         if let Ok(hwnd) = FindWindowW(w!("AsprenaWindowClass"), None) {
-            let _ = PostMessageW(hwnd, WM_COMMAND, WPARAM(MENU_SETTINGS), LPARAM(0));
+            let _ = PostMessageW(Some(hwnd), WM_COMMAND, WPARAM(MENU_SETTINGS), LPARAM(0));
         }
     }
 }
@@ -2133,7 +2134,7 @@ pub fn quit_running_instances() {
         // Z-order the enumeration walks, and the rest would be missed.
         let mut targets = Vec::new();
         let mut after = HWND::default();
-        while let Ok(hwnd) = FindWindowExW(None, after, w!("AsprenaWindowClass"), None) {
+        while let Ok(hwnd) = FindWindowExW(None, Some(after), w!("AsprenaWindowClass"), None) {
             after = hwnd;
             let mut pid = 0u32;
             GetWindowThreadProcessId(hwnd, Some(&mut pid));
@@ -2142,7 +2143,7 @@ pub fn quit_running_instances() {
             }
         }
         for hwnd in targets {
-            let _ = PostMessageW(hwnd, WM_COMMAND, WPARAM(MENU_QUIT), LPARAM(0));
+            let _ = PostMessageW(Some(hwnd), WM_COMMAND, WPARAM(MENU_QUIT), LPARAM(0));
         }
     }
 }
@@ -2158,7 +2159,7 @@ pub fn quit_instances_in(dir: &Path) {
     let mut polling = Vec::new();
     unsafe {
         for (hwnd, pid, query) in instances_in(dir) {
-            let _ = PostMessageW(hwnd, WM_COMMAND, WPARAM(MENU_QUIT), LPARAM(0));
+            let _ = PostMessageW(Some(hwnd), WM_COMMAND, WPARAM(MENU_QUIT), LPARAM(0));
             if let Ok(sync) = OpenProcess(PROCESS_SYNCHRONIZE, false, pid) {
                 let _ = CloseHandle(query);
                 waiting.push(sync);
@@ -2205,7 +2206,7 @@ fn instances_in(dir: &Path) -> Vec<(HWND, u32, windows::Win32::Foundation::HANDL
         // Collect first, as in quit_running_instances: posting MENU_QUIT
         // while enumerating can make the enumeration skip a window.
         let mut after = HWND::default();
-        while let Ok(hwnd) = FindWindowExW(None, after, w!("AsprenaWindowClass"), None) {
+        while let Ok(hwnd) = FindWindowExW(None, Some(after), w!("AsprenaWindowClass"), None) {
             after = hwnd;
             let mut pid = 0u32;
             GetWindowThreadProcessId(hwnd, Some(&mut pid));

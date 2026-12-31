@@ -212,7 +212,7 @@ fn run(on: &AtomicBool, stop: &AtomicBool, access: &AtomicU8, mut send: impl FnM
             // First use: Windows may ask the user.
             status = listener
                 .RequestAccessAsync()
-                .and_then(|op| op.get())
+                .and_then(|op| op.join())
                 .unwrap_or(UserNotificationListenerAccessStatus::Denied);
         }
         store(status);
@@ -226,7 +226,7 @@ fn run(on: &AtomicBool, stop: &AtomicBool, access: &AtomicU8, mut send: impl FnM
             continue;
         }
         denied_logged = false;
-        let list = match listener.GetNotificationsAsync(NotificationKinds::Toast).and_then(|op| op.get()) {
+        let list = match listener.GetNotificationsAsync(NotificationKinds::Toast).and_then(|op| op.join()) {
             Ok(l) => {
                 error_logged = false;
                 l
@@ -273,7 +273,7 @@ fn read(n: &windows::UI::Notifications::UserNotification) -> Option<WinNote> {
         .as_ref()
         .and_then(|i| i.DisplayInfo().ok())
         .and_then(|d| d.DisplayName().ok())
-        .map(|s| s.to_string())
+        .map(|s| s.to_string_lossy())
         .unwrap_or_default();
     let binding = n
         .Notification()
@@ -286,7 +286,7 @@ fn read(n: &windows::UI::Notifications::UserNotification) -> Option<WinNote> {
         .GetTextElements()
         .ok()?
         .into_iter()
-        .filter_map(|t| t.Text().ok().map(|s| s.to_string()))
+        .filter_map(|t| t.Text().ok().map(|s| s.to_string_lossy()))
         .filter(|s| !s.trim().is_empty())
         .collect();
     let (title, body) = match lines.split_first() {
@@ -308,7 +308,7 @@ fn logo(info: &windows::ApplicationModel::AppInfo) -> Option<(Vec<u8>, (u32, u32
         .ok()?
         .OpenReadAsync()
         .ok()?
-        .get()
+        .join()
         .ok()?;
     // Check the u64 size before narrowing: a stream of 4 GiB + a little must
     // not pass as a small one.
@@ -321,7 +321,7 @@ fn logo(info: &windows::ApplicationModel::AppInfo) -> Option<(Vec<u8>, (u32, u32
     // LoadAsync may load less than asked; keep going until the stream ends.
     let mut loaded = 0u32;
     while loaded < len {
-        let n = reader.LoadAsync(len - loaded).ok()?.get().ok()?;
+        let n = reader.LoadAsync(len - loaded).ok()?.join().ok()?;
         if n == 0 {
             break;
         }

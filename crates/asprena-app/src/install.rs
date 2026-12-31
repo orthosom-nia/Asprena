@@ -482,7 +482,7 @@ fn write_entry(dir: &Path, exe: &Path, bytes: u64) -> Result<()> {
         RegCreateKeyExW(
             HKEY_LOCAL_MACHINE,
             &HSTRING::from(UNINSTALL_KEY),
-            0,
+            Some(0),
             PCWSTR::null(),
             REG_OPTION_NON_VOLATILE,
             KEY_SET_VALUE,
@@ -495,11 +495,11 @@ fn write_entry(dir: &Path, exe: &Path, bytes: u64) -> Result<()> {
     let text = |name: &str, value: &str| -> Result<()> {
         let w: Vec<u16> = value.encode_utf16().chain(Some(0)).collect();
         let bytes = unsafe { std::slice::from_raw_parts(w.as_ptr() as *const u8, w.len() * 2) };
-        unsafe { RegSetValueExW(key, &HSTRING::from(name), 0, REG_SZ, Some(bytes)).ok()? };
+        unsafe { RegSetValueExW(key, &HSTRING::from(name), Some(0), REG_SZ, Some(bytes)).ok()? };
         Ok(())
     };
     let number = |name: &str, value: u32| -> Result<()> {
-        unsafe { RegSetValueExW(key, &HSTRING::from(name), 0, REG_DWORD, Some(&value.to_le_bytes())).ok()? };
+        unsafe { RegSetValueExW(key, &HSTRING::from(name), Some(0), REG_DWORD, Some(&value.to_le_bytes())).ok()? };
         Ok(())
     };
     let r = (|| -> Result<()> {

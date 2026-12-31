@@ -77,7 +77,7 @@ fn module_of(addr: usize) -> Option<String> {
         .ok()?;
     }
     let mut buf = [0u16; 520];
-    let n = unsafe { GetModuleFileNameW(module, &mut buf) } as usize;
+    let n = unsafe { GetModuleFileNameW(Some(module), &mut buf) } as usize;
     let path = String::from_utf16_lossy(&buf[..n]);
     let name = path.rsplit(['\\', '/']).next().unwrap_or(&path).to_string();
     Some(format!("{name}+{:#x}", addr - module.0 as usize))

@@ -220,7 +220,7 @@ unsafe extern "system" fn service_main(_argc: u32, _argv: *mut PWSTR) {
             break;
         }
         if r == WAIT_FAILED {
-            info!("WaitForMultipleObjects: {}", windows::core::Error::from_win32());
+            info!("WaitForMultipleObjects: {}", windows::core::Error::from_thread());
             std::thread::sleep(Duration::from_secs(1));
         }
     }
@@ -252,16 +252,16 @@ unsafe fn launch(session: u32) -> windows::core::Result<PROCESS_INFORMATION> {
     let result = (|| {
         SetTokenInformation(dup, TokenSessionId, &session as *const u32 as *const c_void, 4)?;
         CreateRestrictedToken(dup, DISABLE_MAX_PRIVILEGE, None, None, None, &mut small)?;
-        let exe = std::env::current_exe().map_err(|_| windows::core::Error::from_win32())?;
+        let exe = std::env::current_exe().map_err(|_| windows::core::Error::from_thread())?;
         let exe_s = exe.display().to_string();
         let mut cmd = wide(&format!("\"{exe_s}\" helper"));
         let mut desk = wide(r"winsta0\default");
 
         let mut size = 0usize;
-        let _ = InitializeProcThreadAttributeList(LPPROC_THREAD_ATTRIBUTE_LIST(std::ptr::null_mut()), 2, 0, &mut size);
+        let _ = InitializeProcThreadAttributeList(None, 2, None, &mut size);
         let mut buf = vec![0u64; size.div_ceil(8)];
         let list = LPPROC_THREAD_ATTRIBUTE_LIST(buf.as_mut_ptr() as *mut c_void);
-        InitializeProcThreadAttributeList(list, 2, 0, &mut size)?;
+        InitializeProcThreadAttributeList(Some(list), 2, None, &mut size)?;
         let policy: u64 = EXTENSION_POINT_DISABLE_ALWAYS_ON
             | IMAGE_LOAD_NO_REMOTE_ALWAYS_ON
             | IMAGE_LOAD_NO_LOW_LABEL_ALWAYS_ON
@@ -297,9 +297,9 @@ unsafe fn launch(session: u32) -> windows::core::Result<PROCESS_INFORMATION> {
             let mut pi = PROCESS_INFORMATION::default();
             let dir = exe.parent().map(|p| p.display().to_string()).unwrap_or_default();
             CreateProcessAsUserW(
-                small,
+                Some(small),
                 &HSTRING::from(exe_s.as_str()),
-                PWSTR(cmd.as_mut_ptr()),
+                Some(PWSTR(cmd.as_mut_ptr())),
                 None,
                 None,
                 false,

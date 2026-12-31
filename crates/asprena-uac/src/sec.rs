@@ -14,7 +14,7 @@ use windows::Win32::Security::{
     TOKEN_USER,
 };
 use windows::Win32::System::RemoteDesktop::ProcessIdToSessionId;
-use windows::Win32::Security::Cryptography::{BCryptGenRandom, BCRYPT_ALG_HANDLE, BCRYPT_USE_SYSTEM_PREFERRED_RNG};
+use windows::Win32::Security::Cryptography::{BCryptGenRandom, BCRYPT_USE_SYSTEM_PREFERRED_RNG};
 use windows::Win32::System::Diagnostics::ToolHelp::{
     CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W, TH32CS_SNAPPROCESS,
 };
@@ -60,7 +60,7 @@ impl Sa {
 impl Drop for Sa {
     fn drop(&mut self) {
         unsafe {
-            let _ = LocalFree(HLOCAL(self.psd.0));
+            let _ = LocalFree(Some(HLOCAL(self.psd.0)));
         }
     }
 }
@@ -95,7 +95,7 @@ pub fn token_facts(token: HANDLE) -> TokenFacts {
             let mut s = PWSTR::null();
             if ConvertSidToStringSidW(tu.User.Sid, &mut s).is_ok() {
                 f.sid = s.to_string().unwrap_or_default();
-                let _ = LocalFree(HLOCAL(s.0 as _));
+                let _ = LocalFree(Some(HLOCAL(s.0 as _)));
             }
         }
         let mut e = TOKEN_ELEVATION::default();
@@ -165,7 +165,7 @@ pub fn image_path(process: HANDLE) -> String {
 pub fn random_id() -> Option<u64> {
     for _ in 0..4 {
         let mut b = [0u8; 8];
-        let st = unsafe { BCryptGenRandom(BCRYPT_ALG_HANDLE::default(), &mut b, BCRYPT_USE_SYSTEM_PREFERRED_RNG) };
+        let st = unsafe { BCryptGenRandom(None, &mut b, BCRYPT_USE_SYSTEM_PREFERRED_RNG) };
         if st.is_err() {
             return None;
         }

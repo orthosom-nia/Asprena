@@ -9,11 +9,12 @@
 //! With the verb "runas" the same route shows a real UAC prompt, which an
 //! elevated process cannot get by asking for "runas" itself.
 
-use windows::core::{Interface, BSTR, HSTRING, PCWSTR, VARIANT};
+use windows::core::{Interface, BSTR, HSTRING, PCWSTR};
 use windows::Win32::System::Com::{
     CoCreateInstance, CoInitializeEx, CoUninitialize, IDispatch, IServiceProvider,
     CLSCTX_LOCAL_SERVER, COINIT_APARTMENTTHREADED,
 };
+use windows::Win32::System::Variant::VARIANT;
 use windows::Win32::UI::Shell::{
     IShellBrowser, IShellDispatch2, IShellFolderViewDual, IShellView, IShellWindows,
     SID_STopLevelBrowser, ShellExecuteW, ShellWindows, SVGIO_BACKGROUND, SWC_DESKTOP,

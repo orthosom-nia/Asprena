@@ -262,13 +262,13 @@ fn final_path(file: &std::fs::File) -> Result<String> {
     let mut buf = vec![0u16; 260];
     let mut len = unsafe { GetFinalPathNameByHandleW(handle, &mut buf, flags) } as usize;
     if len == 0 {
-        return Err(windows::core::Error::from_win32().into());
+        return Err(windows::core::Error::from_thread().into());
     }
     if len >= buf.len() {
         buf.resize(len + 1, 0);
         len = unsafe { GetFinalPathNameByHandleW(handle, &mut buf, flags) } as usize;
         if len == 0 {
-            return Err(windows::core::Error::from_win32().into());
+            return Err(windows::core::Error::from_thread().into());
         }
         if len >= buf.len() {
             bail!("final path grew unexpectedly");
@@ -660,7 +660,7 @@ fn prepare_root() -> Result<PathBuf> {
             .ok()?;
             secure_descendants(&root, sd, 0)
         })();
-        let _ = LocalFree(HLOCAL(sd.0));
+        let _ = LocalFree(Some(HLOCAL(sd.0)));
         r?;
     }
     Ok(root)
@@ -717,7 +717,7 @@ mod tests {
             secure_descendants(&root, sd, 0).unwrap();
         }
         unsafe {
-            let _ = LocalFree(HLOCAL(sd.0));
+            let _ = LocalFree(Some(HLOCAL(sd.0)));
         }
         std::fs::remove_dir_all(&root).unwrap();
     }

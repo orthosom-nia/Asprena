@@ -25,7 +25,6 @@ use windows::Win32::Graphics::Gdi::{
     BitBlt, CreateCompatibleDC, CreateDIBSection, DeleteDC, DeleteObject, GdiFlush, GetDC, ReleaseDC, SelectObject,
     BITMAPINFO, BITMAPINFOHEADER, BI_RGB, DIB_RGB_COLORS, HBITMAP, HDC, HGDIOBJ, SRCCOPY,
 };
-use windows::Win32::Foundation::HWND;
 
 use crate::log::info;
 use crate::sec::{self, Sa};
@@ -147,7 +146,7 @@ impl Section {
         // The pipe's rule (helper.rs PIPE_SDDL), read-only: SYSTEM full,
         // administrators read.
         let sa = Sa::new("O:SYG:SYD:P(A;;GA;;;SY)(A;;GR;;;BA)")?;
-        let id = sec::random_id().ok_or_else(windows::core::Error::from_win32)?;
+        let id = sec::random_id().ok_or_else(windows::core::Error::from_thread)?;
         unsafe {
             let handle = CreateFileMappingW(
                 INVALID_HANDLE_VALUE,
@@ -164,7 +163,7 @@ impl Section {
             }
             let view = MapViewOfFile(handle, FILE_MAP_WRITE, 0, 0, size as usize);
             if view.Value.is_null() {
-                let e = windows::core::Error::from_win32();
+                let e = windows::core::Error::from_thread();
                 let _ = CloseHandle(handle);
                 return Err(e);
             }
@@ -237,7 +236,7 @@ struct Gdi {
 impl Gdi {
     fn new(w: i32, h: i32) -> Option<Self> {
         unsafe {
-            let dc = CreateCompatibleDC(HDC::default());
+            let dc = CreateCompatibleDC(None);
             if dc.is_invalid() {
                 return None;
             }
@@ -254,10 +253,10 @@ impl Gdi {
                 ..Default::default()
             };
             let mut bits: *mut std::ffi::c_void = std::ptr::null_mut();
-            let bitmap = match CreateDIBSection(dc, &bmi, DIB_RGB_COLORS, &mut bits, HANDLE::default(), 0) {
+            let bitmap = match CreateDIBSection(Some(dc), &bmi, DIB_RGB_COLORS, &mut bits, None, 0) {
                 Ok(b) if !bits.is_null() => b,
                 Ok(b) => {
-                    let _ = DeleteObject(b);
+                    let _ = DeleteObject(b.into());
                     let _ = DeleteDC(dc);
                     return None;
                 }
@@ -266,7 +265,7 @@ impl Gdi {
                     return None;
                 }
             };
-            let old = SelectObject(dc, bitmap);
+            let old = SelectObject(dc, bitmap.into());
             Some(Self { dc, bitmap, old, bits: bits as *const u8 })
         }
     }
@@ -274,12 +273,12 @@ impl Gdi {
     /// Reads the screen at (x, y), w x h, into the picture.
     fn read(&self, x: i32, y: i32, w: i32, h: i32) -> bool {
         unsafe {
-            let screen = GetDC(HWND::default());
+            let screen = GetDC(None);
             if screen.is_invalid() {
                 return false;
             }
-            let ok = BitBlt(self.dc, 0, 0, w, h, screen, x, y, SRCCOPY).is_ok();
-            ReleaseDC(HWND::default(), screen);
+            let ok = BitBlt(self.dc, 0, 0, w, h, Some(screen), x, y, SRCCOPY).is_ok();
+            ReleaseDC(None, screen);
             let _ = GdiFlush();
             ok
         }
@@ -290,7 +289,7 @@ impl Drop for Gdi {
     fn drop(&mut self) {
         unsafe {
             SelectObject(self.dc, self.old);
-            let _ = DeleteObject(self.bitmap);
+            let _ = DeleteObject(self.bitmap.into());
             let _ = DeleteDC(self.dc);
         }
     }

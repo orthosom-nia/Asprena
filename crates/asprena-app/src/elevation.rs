@@ -134,7 +134,7 @@ fn user_sid() -> anyhow::Result<String> {
         let mut text = windows::core::PWSTR::null();
         ConvertSidToStringSidW(user.User.Sid, &mut text)?;
         let sid = text.to_string();
-        let _ = LocalFree(HLOCAL(text.0.cast()));
+        let _ = LocalFree(Some(HLOCAL(text.0.cast())));
         Ok(sid?)
     }
 }
@@ -153,7 +153,8 @@ fn xml_escape(s: &str) -> String {
 fn with_tasks<T: Send + 'static>(
     f: impl FnOnce(&windows::Win32::System::TaskScheduler::ITaskFolder) -> windows::core::Result<T> + Send + 'static,
 ) -> anyhow::Result<T> {
-    use windows::core::{BSTR, VARIANT};
+    use windows::core::BSTR;
+    use windows::Win32::System::Variant::VARIANT;
     use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CoUninitialize, CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED};
     use windows::Win32::System::TaskScheduler::{ITaskService, TaskScheduler};
     let r = std::thread::spawn(move || unsafe {
@@ -226,7 +227,8 @@ pub fn turn_off() -> anyhow::Result<()> {
 /// swap, no schtasks.exe found through PATH).
 #[cfg(windows)]
 pub fn install_task_for(exe: &std::path::Path) -> anyhow::Result<()> {
-    use windows::core::{BSTR, VARIANT};
+    use windows::core::BSTR;
+    use windows::Win32::System::Variant::VARIANT;
     use windows::Win32::System::TaskScheduler::{TASK_CREATE_OR_UPDATE, TASK_LOGON_INTERACTIVE_TOKEN};
     let dir = exe
         .parent()
@@ -324,7 +326,7 @@ pub fn task_exe() -> Option<std::path::PathBuf> {
         let exec: IExecAction = action.cast()?;
         let mut path = BSTR::new();
         exec.Path(&mut path)?;
-        Ok(path.to_string())
+        Ok(String::from_utf16_lossy(&path))
     })
     .ok()
     .map(std::path::PathBuf::from)
@@ -350,7 +352,8 @@ fn same_file_name(a: &std::path::Path, b: &std::path::Path) -> bool {
 /// place, before an install) is not started.
 #[cfg(windows)]
 pub fn start_task() -> anyhow::Result<()> {
-    use windows::core::{BSTR, VARIANT};
+    use windows::core::BSTR;
+    use windows::Win32::System::Variant::VARIANT;
     let exe = std::env::current_exe()?;
     let ours = task_exe()
         .is_some_and(|t| same_file_name(&t, &exe) && t.parent().zip(exe.parent()).is_some_and(|(a, b)| asprena_core::install::same_dir(a, b)));
