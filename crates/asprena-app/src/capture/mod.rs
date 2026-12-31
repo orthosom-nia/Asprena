@@ -156,6 +156,14 @@ impl CaptureManager {
         self.fps = fps;
     }
 
+    /// Whether a capture has work between two polls (see `make_room`).
+    pub fn between_polls(&self) -> bool {
+        #[cfg(windows)]
+        return self.sessions.values().any(|s| matches!(s, Session::Wgc(_)));
+        #[cfg(not(windows))]
+        false
+    }
+
     /// Opens a capture for each panel `keep` takes (by index), and closes the others'.
     pub fn sync(&mut self, panels: &[PanelConfig], keep: impl Fn(usize) -> bool, test_pattern: bool, use_wgc: bool, cursor: bool) {
         if self.test_pattern == test_pattern
