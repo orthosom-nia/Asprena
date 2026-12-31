@@ -11,7 +11,7 @@ use asprena_gui::{
 };
 
 use super::surface::Surface;
-use crate::render::{Background, GuiFrame};
+use crate::render::{Background, CaptureImage, GuiFrame};
 use crate::state::{AppState, SurfaceId, UiAction};
 
 /// Fills a surface, whose size in points is `Gui::screen`.
@@ -72,12 +72,33 @@ impl OwnUi {
 #[derive(Clone, Copy, PartialEq)]
 struct Behind {
     frame: u64,
+    /// The texture (its address; 0 for another kind) and its size.
+    texture: usize,
     image: (u32, u32),
     crop: [f32; 4],
     brightness: f32,
     sharpness: f32,
     top: f32,
     smooth: bool,
+}
+
+impl Behind {
+    /// Where on a surface of `size` the change `c` of the picture shows, or all under the bar.
+    fn shows(&self, c: Option<PixelRect>, size: (u32, u32)) -> PixelRect {
+        let all = PixelRect { top: self.top as i32, ..PixelRect::whole(size) };
+        let [u0, v0, u1, v1] = self.crop;
+        let Some(c) = c.filter(|_| u1 > u0 && v1 > v0) else { return all };
+        // The pixels next to it take from it too: smoothing one, sharpening one more.
+        let place = |at: i32, more: i32, of: u32, from: f32, to: f32, long: f32| ((at + more) as f32 / of as f32 - from) / (to - from) * long;
+        let (w, h) = (size.0 as f32, size.1 as f32 - self.top);
+        PixelRect {
+            left: place(c.left, -2, self.image.0, u0, u1, w).floor() as i32,
+            top: (self.top + place(c.top, -2, self.image.1, v0, v1, h)).floor() as i32,
+            right: place(c.right, 2, self.image.0, u0, u1, w).ceil() as i32,
+            bottom: (self.top + place(c.bottom, 2, self.image.1, v0, v1, h)).ceil() as i32,
+        }
+        .intersect(all)
+    }
 }
 
 /// One surface.
@@ -170,8 +191,14 @@ impl Own {
         let surface = damage::Surface { size, pixels_per_point: ppp, clear, generation: text.generation() };
         let mut changed = self.damage.update(surface, self.gui.shapes());
         let background = behind.map(|(_, b)| b).filter(|b| !b.image.is_none());
+        let (texture, part) = match background.map(|b| b.image) {
+            #[cfg(windows)]
+            Some(CaptureImage::Gpu { texture, changed, .. }) => (windows::core::Interface::as_raw(texture) as usize, *changed),
+            _ => (0, None),
+        };
         let now = behind.filter(|_| background.is_some()).map(|(frame, b)| Behind {
             frame,
+            texture,
             image: b.image.size(),
             crop: b.crop,
             brightness: b.brightness,
@@ -181,8 +208,14 @@ impl Own {
         });
         let before = std::mem::replace(&mut self.behind, now);
         if before != now {
-            let top = before.iter().chain(&now).map(|b| b.top).fold(f32::INFINITY, f32::min);
-            changed.add(PixelRect { top: top as i32, ..PixelRect::whole(size) });
+            changed.add(match (before, now) {
+                // Only the picture is another one, the next after the one drawn.
+                (Some(b), Some(n)) if (Behind { frame: b.frame.wrapping_add(1), ..b }) == n => n.shows(part, size),
+                _ => {
+                    let top = before.iter().chain(&now).map(|b| b.top).fold(f32::INFINITY, f32::min);
+                    PixelRect { top: top as i32, ..PixelRect::whole(size) }
+                }
+            });
         }
         if changed.is_empty() {
             return Ok(false);

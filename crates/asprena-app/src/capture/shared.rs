@@ -63,10 +63,11 @@ impl<K, T> Reader<K, T> {
     /// Asks the source for news (`poll` gives true when it has a new item), then gives its
     /// newest item (`latest`) unless this reader had it already. Whichever reader asks, the
     /// others get the item at their next `poll`. An error fails the source for all of them.
+    /// `latest` is also told whether this reader had the item before that one.
     pub fn poll<I>(
         &mut self,
         poll: impl FnOnce(&mut T) -> Result<bool, String>,
-        latest: impl FnOnce(&T) -> Option<I>,
+        latest: impl FnOnce(&T, bool) -> Option<I>,
     ) -> Result<Option<I>, String> {
         let mut entry = self.entry.borrow_mut();
         if let Some(why) = &entry.failed {
@@ -83,7 +84,7 @@ impl<K, T> Reader<K, T> {
         if entry.number == self.seen {
             return Ok(None);
         }
-        let item = latest(&entry.source);
+        let item = latest(&entry.source, entry.number == self.seen + 1);
         if item.is_some() {
             self.seen = entry.number;
         }
@@ -122,7 +123,7 @@ mod tests {
                 }
                 Ok(f.next.take().map(|n| f.newest = Some(n)).is_some())
             },
-            |f| f.newest,
+            |f, _| f.newest,
         )
     }
 
@@ -160,6 +161,21 @@ mod tests {
         }
         assert_eq!(read(&mut b), Ok(Some(3)));
         assert_eq!(read(&mut b), Ok(None));
+    }
+
+    #[test]
+    fn a_reader_is_told_whether_it_missed_one() {
+        let mut pool = Pool::new();
+        let mut a = pool.open(1, Fake::default());
+        let mut b = pool.join(&1).unwrap();
+        let next = |r: &mut Reader<u8, Fake>| r.poll(|f| Ok(f.next.take().map(|n| f.newest = Some(n)).is_some()), |_, next| Some(next));
+        for (n, both) in [(1, true), (2, false), (3, true), (4, true)] {
+            give(&a, n);
+            assert_eq!(next(&mut a), Ok(Some(true)), "{n}");
+            if both {
+                assert_eq!(next(&mut b), Ok(Some(n != 3)), "{n}");
+            }
+        }
     }
 
     #[test]

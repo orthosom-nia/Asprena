@@ -7,6 +7,7 @@ use windows::Win32::UI::WindowsAndMessaging::{CreateWindowExW, DestroyWindow, WI
 use super::*;
 use crate::render::cpu::CpuRenderer;
 use crate::render::dwrite::DirectWrite;
+use crate::state::SurfaceId;
 
 const SIZE: (u32, u32) = (320, 232);
 
@@ -371,4 +372,52 @@ fn a_plugins_picture_is_shared_as_one_copy() {
     assert!(gpu.share_copy("plugin.a", &big).unwrap() != copy, "another size");
     gpu.drop_shared("plugin.a");
     assert!(gpu.shared.is_empty());
+}
+
+/// A panel draws only where the screen changed, and that looks like all of it drawn anew.
+#[test]
+fn a_change_of_the_screen_is_drawn_like_the_whole() {
+    use crate::ui::own::Own;
+    let (mut gpu, _, text) = renderers();
+    let text = std::rc::Rc::new(std::cell::RefCell::new(text));
+    let screen = (200u32, 120u32);
+    let noise = |seed: u32| (0..screen.0 * screen.1 * 4).map(|i| ((i ^ seed).wrapping_mul(2_654_435_761) >> 24) as u8).collect::<Vec<u8>>();
+    let changes = [(0, 0, 9, 7), (50, 31, 51, 32), (90, 40, 140, 77), (170, 100, 200, 120)].map(|(left, top, right, bottom)| PixelRect { left, top, right, bottom });
+    let crops = [[0.0, 0.0, 1.0, 1.0], [0.13, 0.21, 0.83, 0.77]];
+    let mut smaller = 0;
+    for (size, crop) in [(200, 160), (320, 232), (131, 97)].into_iter().flat_map(|s| crops.map(|c| (s, c))) {
+        for (sharpness, smooth) in [(0.0, false), (0.35, false), (1.0, true)] {
+            let texture = Picture::new(&gpu.device, DXGI_FORMAT_B8G8R8A8_UNORM, 4, screen, &noise(1)).unwrap().texture;
+            let mut own = Own::new(SurfaceId::Panel(0), |_, _, _| {}, text.clone());
+            let draw = |gpu: &mut D3d11Renderer, own: &mut Own, key: &str, frame: u64, changed: Option<PixelRect>| {
+                let image = CaptureImage::Gpu { texture: texture.clone(), width: screen.0, height: screen.1, changed };
+                let bg = Background { image: &image, crop, brightness: 1.0, sharpness, top: 40.0, smooth };
+                let mut part = None;
+                own.draw(key, gpu.targets.contains_key(key), size, 1.0, Color::TRANSPARENT, Some((frame, bg)), |f, atlas| {
+                    part = f.changed;
+                    gpu.render_gui(key, f, atlas)
+                })
+                .unwrap();
+                part.map(|p| p.bounds())
+            };
+            draw(&mut gpu, &mut own, "part", 1, None);
+            for (i, c) in changes.into_iter().enumerate() {
+                let new = noise(100 + i as u32);
+                let area = D3D11_BOX { left: c.left as u32, top: c.top as u32, front: 0, right: c.right as u32, bottom: c.bottom as u32, back: 1 };
+                let from = ((area.top * screen.0 + area.left) * 4) as usize;
+                unsafe { gpu.context.UpdateSubresource(&texture, 0, Some(&area), new[from..].as_ptr().cast(), screen.0 * 4, 0) };
+                let part = draw(&mut gpu, &mut own, "part", 2 + i as u64, Some(c));
+                smaller += usize::from(part != Some(PixelRect { top: 40, ..PixelRect::whole(size) }));
+                let mut fresh = Own::new(SurfaceId::Panel(0), |_, _, _| {}, text.clone());
+                draw(&mut gpu, &mut fresh, "whole", 1, None);
+                assert_eq!(difference(&surface(&gpu, "part"), &surface(&gpu, "whole")).0, 0, "{size:?} {crop:?} {sharpness} {smooth} {c:?}");
+                gpu.remove("whole");
+            }
+            // A picture in between was not drawn: what changed then is not known.
+            let all = Some(PixelRect { top: 40, ..PixelRect::whole(size) });
+            assert_eq!(draw(&mut gpu, &mut own, "part", 9, Some(changes[1])), all);
+            gpu.remove("part");
+        }
+    }
+    assert_eq!(smaller, 3 * 2 * 3 * 4);
 }
