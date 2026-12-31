@@ -124,7 +124,17 @@ pub struct OpenVr {
     ipc_error_since: Option<Instant>,
     /// What to take away from the game, of the left and the right hand.
     pub block_input: [super::Blocked; 2],
+    /// Neither hand works Asprena (see `IDLE_INPUT`).
+    pub hands_idle: bool,
+    /// The controllers' input as last read, and when.
+    last_input: VrInputState,
+    input_at: Option<Instant>,
 }
+
+/// While neither hand works Asprena, the controllers' input and SteamVR's events are read
+/// again only after this long, and the frames between go on with the last ones: updating the
+/// input takes most of the time of a `poll`. Longer than a frame at 60 fps, shorter than one at 45.
+const IDLE_INPUT: Duration = Duration::from_millis(20);
 
 impl OpenVr {
     pub fn init() -> Result<Self> {
@@ -233,6 +243,9 @@ impl OpenVr {
                 },
                 ipc_error_since: None,
                 block_input: Default::default(),
+                hands_idle: false,
+                last_input: Default::default(),
+                input_at: None,
             })
         }
     }
@@ -959,10 +972,9 @@ impl OpenVr {
             (err == EVRSettingsError_EVRSettingsError_VRSettingsError_None).then_some(on)
         }
     }
-}
 
-impl VrBackend for OpenVr {
-    fn poll(&mut self) -> Result<VrFrame> {
+    /// Updates the actions and reads them.
+    fn read_input(&mut self) -> Result<VrInputState> {
         unsafe {
             if let Some(a) = &self.actions {
                 // An overlay-priority set hides the inputs it binds from the game
@@ -1013,22 +1025,6 @@ impl VrBackend for OpenVr {
                 }
             }
         }
-        let poses = self.device_poses();
-        // Only the few devices used are converted.
-        let pose_of = |i: Option<u32>| {
-            let p = poses.as_ref()?.get(i? as usize)?;
-            p.bPoseIsValid.then(|| pose_from_matrix(&p.mDeviceToAbsoluteTracking.m))
-        };
-        let hmd = pose_of(Some(0));
-        let left_device = self.device_index(
-            ETrackedControllerRole_ETrackedControllerRole_TrackedControllerRole_LeftHand,
-        );
-        let right_device = self.device_index(
-            ETrackedControllerRole_ETrackedControllerRole_TrackedControllerRole_RightHand,
-        );
-        let new_devices = (self.left_device, self.right_device) != (left_device, right_device);
-        self.left_device = left_device;
-        self.right_device = right_device;
         let mut input = VrInputState::default();
         if let Some(a) = &self.actions {
             let (toggle, keyboard_stick) = (self.read_digital(a.toggle), self.read_digital(a.keyboard_stick));
@@ -1066,20 +1062,11 @@ impl VrBackend for OpenVr {
             input.toggle = toggle;
             input.keyboard_stick = keyboard_stick;
         }
-        // Battery levels change slowly; query them every few seconds. (The kind of a
-        // controller is not always known as soon as it appears.)
-        if new_devices || self.last_battery.elapsed() > Duration::from_secs(5) {
-            self.last_battery = Instant::now();
-            self.controllers = [left_device, right_device].map(|i| self.controller_kind(i));
-            self.battery = [
-                self.read_battery(Some(0)),
-                self.read_battery(left_device),
-                self.read_battery(right_device),
-            ];
-        }
-        input.battery_hmd = self.battery[0];
-        input.battery_left = self.battery[1];
-        input.battery_right = self.battery[2];
+        Ok(input)
+    }
+
+    /// Takes SteamVR's events; true when it is closing.
+    fn read_events(&mut self) -> bool {
         let mut should_quit = false;
         unsafe {
             if let Some(f) = self.system().PollNextEvent {
@@ -1098,6 +1085,49 @@ impl VrBackend for OpenVr {
                 }
             }
         }
+        should_quit
+    }
+}
+
+impl VrBackend for OpenVr {
+    fn poll(&mut self) -> Result<VrFrame> {
+        let mut should_quit = false;
+        if !self.hands_idle || self.input_at.is_none_or(|at| at.elapsed() >= IDLE_INPUT) {
+            self.input_at = Some(Instant::now());
+            self.last_input = self.read_input()?;
+            should_quit = self.read_events();
+        }
+        let mut input = self.last_input.clone();
+        let poses = self.device_poses();
+        // Only the few devices used are converted.
+        let pose_of = |i: Option<u32>| {
+            let p = poses.as_ref()?.get(i? as usize)?;
+            p.bPoseIsValid.then(|| pose_from_matrix(&p.mDeviceToAbsoluteTracking.m))
+        };
+        let hmd = pose_of(Some(0));
+        let left_device = self.device_index(
+            ETrackedControllerRole_ETrackedControllerRole_TrackedControllerRole_LeftHand,
+        );
+        let right_device = self.device_index(
+            ETrackedControllerRole_ETrackedControllerRole_TrackedControllerRole_RightHand,
+        );
+        let new_devices = (self.left_device, self.right_device) != (left_device, right_device);
+        self.left_device = left_device;
+        self.right_device = right_device;
+        // Battery levels change slowly; query them every few seconds. (The kind of a
+        // controller is not always known as soon as it appears.)
+        if new_devices || self.last_battery.elapsed() > Duration::from_secs(5) {
+            self.last_battery = Instant::now();
+            self.controllers = [left_device, right_device].map(|i| self.controller_kind(i));
+            self.battery = [
+                self.read_battery(Some(0)),
+                self.read_battery(left_device),
+                self.read_battery(right_device),
+            ];
+        }
+        input.battery_hmd = self.battery[0];
+        input.battery_left = self.battery[1];
+        input.battery_right = self.battery[2];
         Ok(VrFrame {
             hmd: hmd.unwrap_or_default(),
             hmd_valid: hmd.is_some(),

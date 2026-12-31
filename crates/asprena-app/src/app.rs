@@ -839,8 +839,12 @@ impl App {
 
     /// How many times a second the loop runs while SteamVR is connected.
     pub fn loop_fps(&self) -> u32 {
-        let pressed = self.pressed_at.is_some_and(|t| t.elapsed() < AFTER_PRESS.max(self.kb_stick_tap.window + Duration::from_millis(200)));
-        loop_fps(self.state.cfg.performance.target_fps, self.nothing_shown() && !pressed)
+        loop_fps(self.state.cfg.performance.target_fps, self.nothing_shown() && !self.just_pressed())
+    }
+
+    /// A button was pressed a moment ago: a second press may follow.
+    fn just_pressed(&self) -> bool {
+        self.pressed_at.is_some_and(|t| t.elapsed() < AFTER_PRESS.max(self.kb_stick_tap.window + Duration::from_millis(200)))
     }
 
     /// The GPU device can be lost (driver update or reset, GPU switch); every
@@ -1094,7 +1098,13 @@ impl App {
                 stick: self.stick_owner[i].update(uses, self.state.vr_input.hand(h).stick),
             };
         }
+        let hands_idle = !grabbing
+            && self.deck.hands.iter().all(|h| h.hit.is_none())
+            && blocked == [crate::vr::Blocked::default(); 2]
+            && !self.just_pressed();
         if let Some(vr) = &mut self.vr {
+            // Not before SteamVR was told that the game has its buttons back.
+            vr.hands_idle = hands_idle && vr.block_input == [crate::vr::Blocked::default(); 2];
             vr.block_input = if self.state.cfg.input.keep_from_game { blocked } else { Default::default() };
         }
     }
