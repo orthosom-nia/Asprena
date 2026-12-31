@@ -199,7 +199,9 @@ impl D3d11Renderer {
                 D3D_FEATURE_LEVEL_10_1,
                 D3D_FEATURE_LEVEL_10_0,
             ];
-            let flags = D3D11_CREATE_DEVICE_BGRA_SUPPORT;
+            // The driver's own threads are for heavy drawing. For the little drawn here they only
+            // cost: a third of Asprena's CPU time and 5 MB (NVIDIA, measured).
+            let flags = D3D11_CREATE_DEVICE_BGRA_SUPPORT | D3D11_CREATE_DEVICE_PREVENT_INTERNAL_THREADING_OPTIMIZATIONS;
             let adapter = wanted.and_then(|luid| match adapter_by_luid(luid) {
                 Ok(a) => Some(a),
                 Err(e) => {
