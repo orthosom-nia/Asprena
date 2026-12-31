@@ -232,4 +232,63 @@ mod tests {
             assert_eq!(days_from_civil(y, m, dd), d);
         }
     }
+
+    #[test]
+    fn twelve_hour_clock_and_meridiem_boundaries() {
+        let cases = [
+            (0, 0, "00:00 12:00 AM"),
+            (1, 5, "01:05 01:05 AM"),
+            (11, 59, "11:59 11:59 AM"),
+            (12, 0, "12:00 12:00 PM"),
+            (13, 0, "13:00 01:00 PM"),
+            (23, 59, "23:59 11:59 PM"),
+        ];
+        for (h, m, expected) in cases {
+            let t = LocalTime::fixed(2026, 6, 1, h, m, 0);
+            assert_eq!(t.format("%H:%M %I:%M %p"), expected);
+        }
+    }
+
+    #[test]
+    fn format_keeps_unknown_and_partial_specifiers() {
+        let t = LocalTime::utc(LocalTime::fixed(2026, 12, 17, 9, 5, 3).unix_ms + 42);
+        assert_eq!(t.format("abc%"), "abc%");
+        assert_eq!(t.format("%Q %z"), "%Q %z");
+        assert_eq!(t.format("%.3"), "%.3");
+        assert_eq!(t.format("%.3x"), "%.3x");
+        assert_eq!(t.format("%.3%H"), "%.309");
+        assert_eq!(t.format("%.4f"), "%.4f");
+        assert_eq!(t.format("%%Y %%.3f"), "%Y %.3f");
+    }
+
+    #[test]
+    fn pre_epoch_timestamps_and_full_weekday_cycle() {
+        let before = LocalTime::utc(-1);
+        assert_eq!(
+            (before.year, before.month, before.day, before.hour, before.minute, before.second, before.milli, before.weekday),
+            (1969, 12, 31, 23, 59, 59, 999, 2)
+        );
+        assert_eq!(before.format("%Y-%m-%d %H:%M:%S%.3f %a"), "1969-12-31 23:59:59.999 Wed");
+        assert_eq!(LocalTime::utc(-86_400_000).format("%Y-%m-%d %H:%M:%S%.3f %a"), "1969-12-31 00:00:00.000 Wed");
+
+        let expected = [(3, "Thu"), (4, "Fri"), (5, "Sat"), (6, "Sun"), (0, "Mon"), (1, "Tue"), (2, "Wed")];
+        for (i, (wd, name)) in expected.into_iter().enumerate() {
+            let t = LocalTime::utc(i as i64 * 86_400_000);
+            assert_eq!((t.weekday, t.format("%a").as_str()), (wd, name));
+        }
+    }
+
+    #[test]
+    fn gregorian_century_leap_year_boundaries() {
+        const DAY_MS: i64 = 86_400_000;
+        let feb28_1900 = LocalTime::fixed(1900, 2, 28, 12, 0, 0);
+        assert_eq!(LocalTime::utc(feb28_1900.unix_ms + DAY_MS).format("%Y-%m-%d"), "1900-03-01");
+
+        let feb28_2000 = LocalTime::fixed(2000, 2, 28, 12, 0, 0);
+        assert_eq!(LocalTime::utc(feb28_2000.unix_ms + DAY_MS).format("%Y-%m-%d"), "2000-02-29");
+        assert_eq!(LocalTime::utc(feb28_2000.unix_ms + 2 * DAY_MS).format("%Y-%m-%d"), "2000-03-01");
+
+        let feb28_2100 = LocalTime::fixed(2100, 2, 28, 12, 0, 0);
+        assert_eq!(LocalTime::utc(feb28_2100.unix_ms + DAY_MS).format("%Y-%m-%d"), "2100-03-01");
+    }
 }
