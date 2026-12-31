@@ -32,7 +32,6 @@ use windows::Win32::Foundation::*;
 use windows::Win32::System::Com::*;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Threading::{CreateEventW, SetEvent, INFINITE};
-use windows::Win32::System::WinRT::EventRegistrationToken;
 use windows::Win32::UI::WindowsAndMessaging::*;
 
 /// Page size in CSS pixels, and pixels per CSS pixel (sharp text in VR).
@@ -338,7 +337,7 @@ fn page_thread(cmds: Receiver<Cmd>, news: Sender<News>, wake: Arc<Wake>) {
     }
     drop(page);
     unsafe {
-        let _ = UnregisterClassW(w!("AsprenaExampleWeb"), instance());
+        let _ = UnregisterClassW(w!("AsprenaExampleWeb"), Some(instance()));
         CoUninitialize();
     }
 }
@@ -449,7 +448,7 @@ impl Page {
                 px(PAGE.1),
                 None,
                 None,
-                instance(),
+                Some(instance()),
                 None,
             )
         } {
@@ -493,7 +492,7 @@ impl Page {
                 settings.SetIsStatusBarEnabled(false).map_err(e)?;
                 settings.SetAreDefaultScriptDialogsEnabled(false).map_err(e)?;
                 let inbox = self.inbox.clone();
-                let mut token = EventRegistrationToken::default();
+                let mut token = 0i64;
                 webview
                     .add_DocumentTitleChanged(
                         &DocumentTitleChangedEventHandler::create(Box::new(move |w, _| {
