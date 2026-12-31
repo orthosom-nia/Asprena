@@ -1,5 +1,5 @@
 # Dependabot: proposes dependency updates as pull requests.
-# Taken in when they make Asprena lighter, or fix something. After taking one: tools/gen-notices.py.
+# Taken in when all tests pass and Asprena does not get heavier. After taking one: tools/gen-notices.py.
 version: 2
 updates:
   - package-ecosystem: "cargo"
