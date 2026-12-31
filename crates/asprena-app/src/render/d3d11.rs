@@ -75,7 +75,7 @@ struct Target {
     /// Drawn into; keeps what does not change.
     texture: ID3D11Texture2D,
     rtv: ID3D11RenderTargetView,
-    /// Only ever written whole, by one copy: SteamVR may be reading it.
+    /// Each picture comes by one copy (of what changed): SteamVR may be reading it.
     copy: ID3D11Texture2D,
     width: u32,
     height: u32,
