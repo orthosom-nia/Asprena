@@ -235,4 +235,91 @@ mod tests {
             true
         );
     }
+
+    #[test]
+    fn hex_parsing_round_trip_and_invalid_fallback() {
+        // Distinct channels verify the 3-digit expansion (unlike #fff).
+        assert_eq!(Accent::from_hex("#123"), Some(Accent::new(0x11, 0x22, 0x33)));
+        assert_eq!(Accent::from_hex("#aBc"), Some(Accent::new(0xaa, 0xbb, 0xcc)));
+        assert_eq!(Accent::from_hex("  #0aF0bC \t"), Some(Accent::new(0x0a, 0xf0, 0xbc)));
+
+        let sample = Accent::new(0x0a, 0xf0, 0xbc);
+        assert_eq!(Accent::from(String::from(sample)), sample);
+
+        for bad in ["", "#", "12", "1234", "12345678", "-12345", "#gggggg", "# fff"] {
+            assert_eq!(Accent::from_hex(bad), None, "unexpectedly parsed {bad:?}");
+        }
+        assert_eq!(Accent::from("not-a-color".to_string()), Accent::default());
+    }
+
+    #[test]
+    fn luminance_matches_wcag_primaries_and_curve_threshold() {
+        let approx = |a: f32, b: f32| (a - b).abs() < 1e-5;
+        assert!(approx(Accent::new(0, 0, 0).luminance(), 0.0));
+        assert!(approx(Accent::new(255, 255, 255).luminance(), 1.0));
+        assert!(approx(Accent::new(255, 0, 0).luminance(), 0.2126));
+        assert!(approx(Accent::new(0, 255, 0).luminance(), 0.7152));
+        assert!(approx(Accent::new(0, 0, 255).luminance(), 0.0722));
+
+        // 10/255 <= 0.03928 (linear branch) vs 11/255 > 0.03928 (gamma branch).
+        let l10 = Accent::new(10, 10, 10).luminance();
+        let l11 = Accent::new(11, 11, 11).luminance();
+        assert!(approx(l10, (10.0_f32 / 255.0) / 12.92));
+        assert!(approx(l11, ((11.0_f32 / 255.0 + 0.055) / 1.055).powf(2.4)));
+        assert!(l10 < l11);
+    }
+
+    #[test]
+    fn for_dark_boundary_and_idempotency() {
+        let below = Accent::new(97, 97, 97);
+        let at_or_above = Accent::new(98, 98, 98);
+        assert_ne!(below.for_dark(), below);
+        assert_eq!(at_or_above.for_dark(), at_or_above);
+
+        let lifted_black = Accent::new(0, 0, 0).for_dark();
+        assert_eq!((lifted_black.r, lifted_black.g), (lifted_black.b, lifted_black.b));
+
+        for c in [
+            Accent::new(0, 0, 0),
+            Accent::new(80, 0, 0),
+            Accent::new(0, 60, 0),
+            Accent::new(20, 20, 120),
+            below,
+        ] {
+            let lifted = c.for_dark();
+            assert!(lifted.luminance() >= 0.12 - 1e-5, "{c:?} -> {lifted:?}");
+            assert_eq!(lifted.for_dark(), lifted, "not idempotent for {c:?}");
+        }
+    }
+
+    #[test]
+    fn theme_mode_resolution_and_from_mode_polarity() {
+        let resolve_cases = [
+            (ThemeMode::Dark, false, ThemeMode::Dark),
+            (ThemeMode::Dark, true, ThemeMode::Dark),
+            (ThemeMode::Light, false, ThemeMode::Light),
+            (ThemeMode::Light, true, ThemeMode::Light),
+            (ThemeMode::System, false, ThemeMode::Light),
+            (ThemeMode::System, true, ThemeMode::Dark),
+        ];
+        for (mode, system_dark, expected) in resolve_cases {
+            assert_eq!(mode.resolve(system_dark), expected);
+        }
+
+        let white = Accent::new(255, 255, 255);
+        let black = Accent::new(0, 0, 0);
+
+        let sys_light = Theme::from_mode(ThemeMode::System, white, false);
+        assert!(!sys_light.dark);
+        assert_eq!(sys_light.accent, white.for_light());
+        assert!(sys_light.bg.luminance() > sys_light.text.luminance() + 0.5);
+
+        let sys_dark = Theme::from_mode(ThemeMode::System, black, true);
+        assert!(sys_dark.dark);
+        assert_eq!(sys_dark.accent, black.for_dark());
+        assert!(sys_dark.text.luminance() > sys_dark.bg.luminance() + 0.5);
+
+        assert!(!Theme::from_mode(ThemeMode::Light, white, true).dark);
+        assert!(Theme::from_mode(ThemeMode::Dark, black, false).dark);
+    }
 }
