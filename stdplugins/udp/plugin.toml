@@ -1,0 +1,15 @@
+# Shows notifications that other tools on this PC send over UDP (XSOverlay format).
+id = "asprena.udp"
+name = "ほかのツールの通知（UDP）"
+version = "0.1.0"
+abi = 1
+dll = "asprena_udp.dll"
+
+[[setting]]
+key = "port"
+label = "受け取るポート"
+label_ja = "受け取るポート"
+label_en = "Port"
+description = "XSOverlay は 42069 / XSOverlay uses 42069"
+kind = "integer"
+default = "42069"

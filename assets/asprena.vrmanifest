@@ -1,0 +1,23 @@
+{
+  "source": "builtin",
+  "applications": [
+    {
+      "app_key": "dev.asprena.overlay",
+      "launch_type": "binary",
+      "binary_path_windows": "../asprena.exe",
+      "arguments": "--steamvr",
+      "working_directory": "..",
+      "is_dashboard_overlay": true,
+      "strings": {
+        "en_us": {
+          "name": "Asprena",
+          "description": "Use your PC without taking off your headset: desktop panels, a wrist menu, and a virtual keyboard."
+        },
+        "ja_jp": {
+          "name": "Asprena",
+          "description": "VR を外さずに PC を操作できます。PC の画面のパネル、手首メニュー、バーチャルキーボードを VR の中で使えます。"
+        }
+      }
+    }
+  ]
+}

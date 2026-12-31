@@ -1,0 +1,22 @@
+# Tells who joins and leaves the VRChat world the user is in, from the log VRChat writes.
+id = "asprena.vrchat"
+name = "VRChat の参加・退出"
+version = "0.1.0"
+abi = 1
+dll = "asprena_vrchat.dll"
+
+[[setting]]
+key = "join"
+label = "参加を知らせる"
+label_ja = "参加を知らせる"
+label_en = "Tell when someone joins"
+kind = "bool"
+default = "true"
+
+[[setting]]
+key = "leave"
+label = "退出を知らせる"
+label_ja = "退出を知らせる"
+label_en = "Tell when someone leaves"
+kind = "bool"
+default = "true"

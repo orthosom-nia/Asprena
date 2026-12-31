@@ -1,0 +1,62 @@
+name: Bug report / 不具合の報告
+description: Something does not work as expected / 期待どおりに動かない
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Please do not paste personal information
+        (your user name in file paths, window titles, notification text).
+        Check log excerpts before posting and include only the relevant part.
+        Security problems do not belong here; see SECURITY.md.
+
+        報告ありがとうございます。個人情報（ファイルパス中のユーザー名、
+        ウィンドウの題名、通知の文面など）は貼らないでください。
+        ログは貼る前に確認し、関係する部分だけにしてください。
+        脆弱性の報告はここではなく SECURITY.md の窓口へ。
+  - type: input
+    id: version
+    attributes:
+      label: Asprena version / Asprena のバージョン
+      description: Settings → About. / 設定 → このアプリについて。
+      placeholder: "0.1.0-beta.1"
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Windows, headset, SteamVR / Windows・HMD・SteamVR
+      description: Windows version, headset model, SteamVR version, and whether admin mode is on. / Windows の版、HMD の機種、SteamVR の版、管理者モードの有無。
+      placeholder: "Windows 11 24H2, Pico 4, SteamVR 2.x, admin mode off"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce / 再現手順
+      description: What you did, in order. / した操作を順番に。
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected / 期待した動き
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened instead / 実際の動き
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Log excerpt (optional) / ログの抜粋（任意）
+      description: |
+        Logs are in %LOCALAPPDATA%\Asprena\logs\. Paste only the lines around
+        the problem, after removing personal paths and window titles.
+        ログは %LOCALAPPDATA%\Asprena\logs\ にあります。問題の前後の行だけを、
+        個人のパスやウィンドウの題名を消してから貼ってください。
+      render: text

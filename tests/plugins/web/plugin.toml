@@ -1,0 +1,22 @@
+# Test plugin (tools\smoke-isolated.ps1, tools\vrtest), not shipped.
+id = "asprena.web"
+name = "ウェブ(試験用)"
+version = "0.1.0"
+abi = 1
+dll = "asprena_example_web.dll"
+
+[[setting]]
+key = "url"
+label = "開くページ"
+label_ja = "開くページ"
+label_en = "Page to open"
+kind = "text"
+default = "https://www.wikipedia.org/"
+
+[[setting]]
+key = "open_at_start"
+label = "起動した時に開く"
+label_ja = "起動した時に開く"
+label_en = "Open at startup"
+kind = "bool"
+default = "false"

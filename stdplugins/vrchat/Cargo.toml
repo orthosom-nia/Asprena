@@ -1,0 +1,12 @@
+[package]
+name = "asprena-vrchat"
+version = "0.1.0"
+edition = "2021"
+license.workspace = true
+description = "Asprena standard plugin: tells who joins and leaves the VRChat world you are in."
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+asprena-plugin = { path = "../../crates/asprena-plugin" }

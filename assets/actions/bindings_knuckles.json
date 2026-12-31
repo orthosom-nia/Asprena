@@ -1,0 +1,73 @@
+{
+  "action_manifest_version": 1,
+  "app_key": "dev.asprena.overlay",
+  "controller_type": "knuckles",
+  "name": "Asprena default (knuckles)",
+  "description": "XSOverlay-style layout: aim with either hand, trigger clicks, grip grabs a window, stick scrolls or pushes/pulls a held window.",
+  "category": "steamvr_input",
+  "options": {},
+  "simulated_actions": [],
+  "alias_info": {},
+  "bindings": {
+    "/actions/asprena": {
+      "chords": [],
+      "skeleton": [],
+      "poses": [
+        { "output": "/actions/asprena/in/pose_left", "path": "/user/hand/left/pose/tip" },
+        { "output": "/actions/asprena/in/pose_right", "path": "/user/hand/right/pose/tip" }
+      ],
+      "haptics": [
+        { "output": "/actions/asprena/out/haptic", "path": "/user/hand/left/output/haptic" },
+        { "output": "/actions/asprena/out/haptic", "path": "/user/hand/right/output/haptic" }
+      ],
+      "sources": [
+        { "path": "/user/hand/left/input/a", "mode": "button", "parameters": {},
+          "inputs": { "touch": { "output": "/actions/asprena/in/modifier_right_click" },
+                      "click": { "output": "/actions/asprena/in/toggle_visibility" } } },
+        { "path": "/user/hand/left/input/b", "mode": "button", "parameters": {},
+          "inputs": { "touch": { "output": "/actions/asprena/in/modifier_middle_click" },
+                      "click": { "output": "/actions/asprena/in/button_secondary" } } },
+        { "path": "/user/hand/right/input/a", "mode": "button", "parameters": {},
+          "inputs": { "touch": { "output": "/actions/asprena/in/modifier_right_click" },
+                      "click": { "output": "/actions/asprena/in/button_primary" } } },
+        { "path": "/user/hand/right/input/b", "mode": "button", "parameters": {},
+          "inputs": { "touch": { "output": "/actions/asprena/in/modifier_middle_click" },
+                      "click": { "output": "/actions/asprena/in/button_secondary" } } }
+      ]
+    },
+    "/actions/asprena_buttons": {
+      "chords": [],
+      "skeleton": [],
+      "poses": [],
+      "haptics": [],
+      "sources": [
+        { "path": "/user/hand/left/input/trigger", "mode": "trigger", "parameters": {},
+          "inputs": { "click": { "output": "/actions/asprena_buttons/in/click_left" },
+                      "touch": { "output": "/actions/asprena_buttons/in/touch_trigger" } } },
+        { "path": "/user/hand/right/input/trigger", "mode": "trigger", "parameters": {},
+          "inputs": { "click": { "output": "/actions/asprena_buttons/in/click_right" },
+                      "touch": { "output": "/actions/asprena_buttons/in/touch_trigger" } } },
+        { "path": "/user/hand/left/input/grip", "mode": "grab", "parameters": {},
+          "inputs": { "grab": { "output": "/actions/asprena_buttons/in/grab_left" } } },
+        { "path": "/user/hand/right/input/grip", "mode": "grab", "parameters": {},
+          "inputs": { "grab": { "output": "/actions/asprena_buttons/in/grab_right" } } }
+      ]
+    },
+    "/actions/asprena_stick": {
+      "chords": [],
+      "skeleton": [],
+      "poses": [],
+      "haptics": [],
+      "sources": [
+        { "path": "/user/hand/left/input/thumbstick", "mode": "joystick", "parameters": {},
+          "inputs": { "position": { "output": "/actions/asprena_stick/in/stick_left" },
+                      "click": { "output": "/actions/asprena_stick/in/button_stick" },
+                      "touch": { "output": "/actions/asprena_stick/in/touch_stick" } } },
+        { "path": "/user/hand/right/input/thumbstick", "mode": "joystick", "parameters": {},
+          "inputs": { "position": { "output": "/actions/asprena_stick/in/stick_right" },
+                      "click": { "output": "/actions/asprena_stick/in/keyboard_stick" },
+                      "touch": { "output": "/actions/asprena_stick/in/touch_stick" } } }
+      ]
+    }
+  }
+}

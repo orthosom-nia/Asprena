@@ -1,0 +1,10 @@
+[package]
+name = "asprena-plugin"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.88"
+license = "MIT"
+description = "Write Asprena plugins in Rust: a safe layer over the C ABI (docs/asprena_plugin.h)."
+
+[dependencies]
+glam.workspace = true

@@ -1,0 +1,14 @@
+[package]
+name = "asprena-udp"
+version = "0.1.0"
+edition = "2021"
+license.workspace = true
+description = "Asprena standard plugin: shows notifications that other tools on this PC send over UDP (XSOverlay format)."
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+asprena-plugin = { path = "../../crates/asprena-plugin" }
+serde.workspace = true
+serde_json.workspace = true

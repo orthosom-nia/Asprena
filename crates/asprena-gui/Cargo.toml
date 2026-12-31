@@ -1,0 +1,10 @@
+[package]
+name = "asprena-gui"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+description = "The GUI of Asprena itself (not for plugins): draw commands, shapes, layout and widgets."
+
+[dependencies]

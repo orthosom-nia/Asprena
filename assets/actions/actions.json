@@ -1,0 +1,82 @@
+{
+  "default_bindings": [
+    { "controller_type": "pico_controller", "binding_url": "bindings_pico_controller.json" },
+    { "controller_type": "oculus_touch", "binding_url": "bindings_oculus_touch.json" },
+    { "controller_type": "knuckles", "binding_url": "bindings_knuckles.json" }
+  ],
+  "actions": [
+    { "name": "/actions/asprena/in/pose_left", "type": "pose" },
+    { "name": "/actions/asprena/in/pose_right", "type": "pose" },
+    { "name": "/actions/asprena_buttons/in/click_left", "type": "boolean", "requirement": "suggested" },
+    { "name": "/actions/asprena_buttons/in/click_right", "type": "boolean", "requirement": "suggested" },
+    { "name": "/actions/asprena_buttons/in/grab_left", "type": "boolean", "requirement": "suggested" },
+    { "name": "/actions/asprena_buttons/in/grab_right", "type": "boolean", "requirement": "suggested" },
+    { "name": "/actions/asprena_stick/in/stick_left", "type": "vector2" },
+    { "name": "/actions/asprena_stick/in/stick_right", "type": "vector2" },
+    { "name": "/actions/asprena/in/modifier_right_click", "type": "boolean", "requirement": "optional" },
+    { "name": "/actions/asprena/in/modifier_middle_click", "type": "boolean", "requirement": "optional" },
+    { "name": "/actions/asprena/in/toggle_visibility", "type": "boolean", "requirement": "optional" },
+    { "name": "/actions/asprena_stick/in/keyboard_stick", "type": "boolean", "requirement": "optional" },
+    { "name": "/actions/asprena/in/button_primary", "type": "boolean", "requirement": "optional" },
+    { "name": "/actions/asprena/in/button_secondary", "type": "boolean", "requirement": "optional" },
+    { "name": "/actions/asprena_stick/in/button_stick", "type": "boolean", "requirement": "optional" },
+    { "name": "/actions/asprena_buttons/in/touch_trigger", "type": "boolean", "requirement": "optional" },
+    { "name": "/actions/asprena_stick/in/touch_stick", "type": "boolean", "requirement": "optional" },
+    { "name": "/actions/asprena/out/haptic", "type": "vibration" }
+  ],
+  "action_sets": [
+    { "name": "/actions/asprena", "usage": "leftright" },
+    { "name": "/actions/asprena_buttons", "usage": "leftright" },
+    { "name": "/actions/asprena_stick", "usage": "leftright" }
+  ],
+  "localization": [
+    {
+      "language_tag": "en_US",
+      "/actions/asprena": "Asprena",
+      "/actions/asprena_buttons": "Asprena: trigger and grip",
+      "/actions/asprena_stick": "Asprena: stick",
+      "/actions/asprena/in/pose_left": "Left pointer pose",
+      "/actions/asprena/in/pose_right": "Right pointer pose",
+      "/actions/asprena_buttons/in/click_left": "Left hand click (trigger)",
+      "/actions/asprena_buttons/in/click_right": "Right hand click (trigger)",
+      "/actions/asprena_buttons/in/grab_left": "Left grab window",
+      "/actions/asprena_buttons/in/grab_right": "Right grab window",
+      "/actions/asprena_stick/in/stick_left": "Left stick (scroll / push-pull)",
+      "/actions/asprena_stick/in/stick_right": "Right stick (scroll / push-pull)",
+      "/actions/asprena/in/modifier_right_click": "Right-click modifier",
+      "/actions/asprena/in/modifier_middle_click": "Middle-click modifier",
+      "/actions/asprena/in/toggle_visibility": "Show / hide windows (double press)",
+      "/actions/asprena_stick/in/keyboard_stick": "Keyboard (touch X and press the right stick twice)",
+      "/actions/asprena/in/button_primary": "A pressed (for bindings; left X is the show/hide button)",
+      "/actions/asprena/in/button_secondary": "B / Y pressed (for bindings)",
+      "/actions/asprena_stick/in/button_stick": "Stick pressed in (for bindings; right stick is the keyboard button)",
+      "/actions/asprena_buttons/in/touch_trigger": "Trigger touched (for bindings)",
+      "/actions/asprena_stick/in/touch_stick": "Stick touched (for bindings)",
+      "/actions/asprena/out/haptic": "Haptics"
+    },
+    {
+      "language_tag": "ja_JP",
+      "/actions/asprena": "Asprena",
+      "/actions/asprena_buttons": "Asprena: トリガーとグリップ",
+      "/actions/asprena_stick": "Asprena: スティック",
+      "/actions/asprena/in/pose_left": "左手のポインター",
+      "/actions/asprena/in/pose_right": "右手のポインター",
+      "/actions/asprena_buttons/in/click_left": "左手のクリック（トリガー）",
+      "/actions/asprena_buttons/in/click_right": "右手のクリック（トリガー）",
+      "/actions/asprena_buttons/in/grab_left": "左手でウィンドウを掴む",
+      "/actions/asprena_buttons/in/grab_right": "右手でウィンドウを掴む",
+      "/actions/asprena_stick/in/stick_left": "左スティック（スクロール・前後移動）",
+      "/actions/asprena_stick/in/stick_right": "右スティック（スクロール・前後移動）",
+      "/actions/asprena/in/modifier_right_click": "右クリック修飾",
+      "/actions/asprena/in/modifier_middle_click": "中クリック修飾",
+      "/actions/asprena/in/toggle_visibility": "ウィンドウの表示切替（2 回押し）",
+      "/actions/asprena_stick/in/keyboard_stick": "キーボード（X に触れたまま右スティックを 2 回押し込む）",
+      "/actions/asprena/in/button_primary": "A の押し込み（割り当て用。左 X は表示切替のボタン）",
+      "/actions/asprena/in/button_secondary": "B・Y の押し込み（割り当て用）",
+      "/actions/asprena_stick/in/button_stick": "スティックの押し込み（割り当て用。右はキーボードのボタン）",
+      "/actions/asprena_buttons/in/touch_trigger": "トリガーに触れる（割り当て用）",
+      "/actions/asprena_stick/in/touch_stick": "スティックに触れる（割り当て用）",
+      "/actions/asprena/out/haptic": "振動"
+    }
+  ]
+}

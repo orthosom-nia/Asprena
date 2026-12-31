@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+<defs><linearGradient id="t" x2="0" y2="1">
+<stop stop-color="#2e2833"/>
+<stop offset="1" stop-color="#17141b"/>
+</linearGradient><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="120" y1="60" x2="64" y2="200">
+<stop stop-color="#ff5c74"/>
+<stop offset="1" stop-color="#d9264a"/>
+</linearGradient>
+</defs><rect x="8" y="8" width="240" height="240" rx="56" fill="url(#t)"/>
+<g transform="translate(-9 -8)"><path d="M167 74L211 196" stroke="#efe4d6" stroke-width="31" stroke-linecap="round"/>
+<g fill="url(#g)">
+<path d="M67.8 103.8L65.4 108.0L63.1 112.4L61.0 116.8L59.0 121.3L57.1 125.8L55.4 130.4L53.8 135.0L52.3 139.7L51.0 144.5L49.8 149.3L48.8 154.1L47.9 159.0L47.1 163.9L46.5 168.8L46.0 173.7L45.7 178.7L45.5 183.6L45.5 188.6L45.6 193.6L45.9 198.6L81.7 194.8L81.2 190.9L80.8 187.0L80.5 183.1L80.3 179.1L80.3 175.2L80.3 171.3L80.5 167.3L80.8 163.4L81.2 159.4L81.7 155.5L82.4 151.6L83.1 147.7L84.0 143.8L85.0 139.9L86.1 136.1L87.3 132.3L88.7 128.5L90.1 124.7L91.7 121.0L93.4 117.4Z"/>
+<circle cx="63.8" cy="196.7" r="18"/>
+<path d="M76.6 90.7L98.8 66.8L115.1 83.1L99.3 105.7Z"/>
+<path d="M111.0 57.3L127.8 47.3L137.0 61.7L124.1 73.2Z"/>
+</g>
+</g>
+</svg>
