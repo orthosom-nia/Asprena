@@ -11,7 +11,7 @@
 .\build.ps1
 ```
 
-試験・ビルド・パッケージ作りまで行い、`dist\Asprena\` と `dist\Asprena-<版>-windows-x64.zip`（と SHA-256）を作ります。`dist\Asprena\` は毎回作り直されます。
+試験・ビルド・パッケージ作りまで行い、`dist\Asprena\` と `dist\Asprena-windows-x64.zip`（と SHA-256）を作ります。`dist\Asprena\` は毎回作り直されます。
 
 試すだけなら、次で足ります。
 

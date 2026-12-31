@@ -70,7 +70,7 @@ if (-not $Commit) { $Commit = "unknown" }
   "Target windows-x64"
 ) | Set-Content (Join-Path $Dist "VERSION.txt")
 New-Item -ItemType File -Force -Path (Join-Path $Dist "asprena.portable.example") | Out-Null
-$Zip = Join-Path $Root "dist\Asprena-$Version-windows-x64.zip"
+$Zip = Join-Path $Root "dist\Asprena-windows-x64.zip"
 if (Test-Path $Zip) { Remove-Item $Zip }
 Compress-Archive -Path $Dist -DestinationPath $Zip
 (Get-FileHash $Zip -Algorithm SHA256).Hash | Set-Content "$Zip.sha256"

@@ -70,7 +70,7 @@ VER
 # Keep a portable option, but default to per-user config.
 : > "$DIST/asprena.portable.example"
 
-python3 "$ROOT/tools/zip.py" "$DIST" "$ROOT/dist/Asprena-$VERSION-windows-x64.zip"
-( cd "$ROOT/dist" && sha256sum "Asprena-$VERSION-windows-x64.zip" > "Asprena-$VERSION-windows-x64.zip.sha256" )
+python3 "$ROOT/tools/zip.py" "$DIST" "$ROOT/dist/Asprena-windows-x64.zip"
+( cd "$ROOT/dist" && sha256sum "Asprena-windows-x64.zip" > "Asprena-windows-x64.zip.sha256" )
 echo "packaged: $DIST"
-echo "zip:      $ROOT/dist/Asprena-$VERSION-windows-x64.zip"
+echo "zip:      $ROOT/dist/Asprena-windows-x64.zip"
