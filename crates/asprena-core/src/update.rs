@@ -20,7 +20,7 @@ const FIRST_LINE: &str = "asprena-update 1";
 #[serde(rename_all = "snake_case")]
 pub enum Channel {
     Stable,
-    /// Pre-releases too (and a stable version when that is the newest).
+    /// Pre-releases only: who wants a stable version chooses `Stable`.
     Beta,
 }
 
@@ -31,7 +31,7 @@ impl Channel {
     }
 
     pub fn takes(self, version: &str) -> bool {
-        self == Channel::Beta || !is_beta(version)
+        (self == Channel::Beta) == is_beta(version)
     }
 }
 
@@ -108,13 +108,13 @@ pub fn unhex<const N: usize>(text: &str) -> Option<[u8; N]> {
     Some(out)
 }
 
-/// The newest version named in the repository's `releases.atom` that is newer
+/// The newest beta named in the repository's `releases.atom` that is newer
 /// than `own` (tags are `v<version>`).
 pub fn newest_in_feed(feed: &str, own: &str) -> Option<String> {
     feed.split("/releases/tag/v")
         .skip(1)
         .filter_map(|rest| rest.split(['"', '<', '&', '\'']).next())
-        .filter(|v| is_version(v) && newer(v, own))
+        .filter(|v| is_version(v) && is_beta(v) && newer(v, own))
         .fold(None, |best: Option<&str>, v| if best.is_none_or(|b| newer(v, b)) { Some(v) } else { best })
         .map(str::to_string)
 }
@@ -125,7 +125,7 @@ mod tests {
 
     #[test]
     fn channels() {
-        assert!(Channel::Beta.takes("0.2.0") && Channel::Beta.takes("0.2.0-beta.1"));
+        assert!(!Channel::Beta.takes("0.2.0") && Channel::Beta.takes("0.2.0-beta.1"));
         assert!(Channel::Stable.takes("0.2.0") && !Channel::Stable.takes("0.2.0-beta.1"));
         assert_eq!(Channel::or_of(None, "0.2.0-beta.1"), Channel::Beta);
         assert_eq!(Channel::or_of(None, "0.2.0"), Channel::Stable);
@@ -134,7 +134,7 @@ mod tests {
 
     #[test]
     fn the_newest_in_the_feed() {
-        let feed = r#"<link href="https://x/releases/tag/v0.1.0"/><link href="https://x/releases/tag/v0.2.0-beta.2"/>
+        let feed = r#"<link href="https://x/releases/tag/v0.3.0"/><link href="https://x/releases/tag/v0.2.0-beta.2"/>
             <link href="https://x/releases/tag/v0.2.0-beta.10"/><link href="https://x/releases/tag/v9/../../evil"/>"#;
         assert_eq!(newest_in_feed(feed, "0.1.0").as_deref(), Some("0.2.0-beta.10"));
         assert_eq!(newest_in_feed(feed, "0.2.0"), None);

@@ -102,16 +102,13 @@ fn read_info(signed: &str) -> Result<Info> {
 
 /// The description of the newest release of the channel, not checked yet.
 fn newest_text(channel: Channel, own: &str) -> Result<Option<String>> {
-    let mut text = None;
-    if channel == Channel::Beta {
+    let text = if channel == Channel::Beta {
         let feed = get(&format!("{RELEASES}.atom"), 4 << 20)?.unwrap_or_default();
-        if let Some(v) = newest_in_feed(&String::from_utf8_lossy(&feed), own) {
-            text = get(&format!("{RELEASES}/download/v{v}/{INFO_NAME}"), 4096)?;
-        }
-    }
-    if text.is_none() {
-        text = get(&format!("{RELEASES}/latest/download/{INFO_NAME}"), 4096)?;
-    }
+        let Some(v) = newest_in_feed(&String::from_utf8_lossy(&feed), own) else { return Ok(None) };
+        get(&format!("{RELEASES}/download/v{v}/{INFO_NAME}"), 4096)?
+    } else {
+        get(&format!("{RELEASES}/latest/download/{INFO_NAME}"), 4096)?
+    };
     Ok(text.map(String::from_utf8).transpose()?)
 }
 
