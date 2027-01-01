@@ -138,11 +138,17 @@ const AspPlugin* asprena_plugin_entry(const AspHost* host, uint32_t abi_version)
 
 | | 通常モード | 管理者モード |
 |---|---|---|
-| ユーザーが足した物 | 設定画面で許可した物だけ動く | UAC で承認した時の写しから動く |
+| ユーザーが足した物 | 設定画面で許可した時の写しから動く | UAC で承認した時の写しから動く |
 | `asprena.exe` の隣の物 | そのまま動く | Program Files の中なら、そのまま動く |
-| 依存する DLL を探す場所 | プラグインのフォルダ、`asprena.exe` のフォルダ、System32 | プラグインのフォルダ、System32 |
+| 写しの場所 | `config.toml` の隣の `approved-plugins\<id>\files` | `C:\Program Files\Asprena\approved-plugins\<id>\files` |
 
-許可は、フォルダの SHA-256 と一緒に `config.toml` の隣の `plugin-approvals.toml` に残ります。ファイルが変わると、もう一度許可が要ります。DLL は、PATH や作業フォルダからは探しません。
+通常モードの許可は、フォルダの SHA-256 と一緒に `config.toml` の隣の `plugin-approvals.toml` に残ります。元のフォルダか写しのファイルが変わると、もう一度許可が要ります。依存する DLL は、プラグインのフォルダと System32 からだけ探します。
+
+作る時に気をつけること:
+
+- DLL は元のフォルダではなく、写しから動きます。自分のフォルダは読むだけにし、その外を相対パスで見ないでください。保存する物は `%LOCALAPPDATA%\<プラグインの id>\` に置きます。
+- 管理者モードで、承認されたフォルダの外からコードを読み込む時は、管理者だけが書ける場所に置くか、読み込む直前に署名かハッシュを確かめてください。
+- 配る前に、通常モードと管理者モードの両方で試してください。
 
 ## 互換
 

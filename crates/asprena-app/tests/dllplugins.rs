@@ -188,3 +188,50 @@ fn c_plugins_load_and_talk_to_the_host() {
     drop(ps);
     std::fs::remove_dir_all(&config).unwrap();
 }
+
+/// Normal mode: an allowed plugin runs from its copy, so its own folder is free to change.
+#[test]
+fn an_allowed_plugin_runs_from_its_copy() {
+    use asprena_app::approval;
+    let base = std::env::temp_dir().join(format!("asprena-app-copy-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&base);
+    let (config, plugins) = (base.join("config"), base.join("plugins"));
+    let source = plugins.join("ok");
+    std::fs::create_dir_all(&source).unwrap();
+    let built = buidll_plugins().join("ok");
+    for f in ["plugin.toml", "testplug.dll"] {
+        std::fs::copy(built.join(f), source.join(f)).unwrap();
+    }
+    let mut ps = Plugins::new(Some(config.clone()));
+    ps.set_user_gate(config.clone(), Vec::new());
+    ps.load_dirs(&[plugins.clone()], &[]);
+    assert!(ps.loaded.is_empty() && ps.not_running[0].unapproved == Some(false));
+
+    approval::user_approve(&config, &source, &approval::hash_folder(&source).unwrap()).unwrap();
+    ps.set_enabled("test.ok", true).unwrap();
+    assert_eq!(ps.loaded[0].source, source);
+    // The DLL in use is the copy; the plugin's own can be replaced meanwhile.
+    let copy = config.join("approved-plugins/test.ok/files/testplug.dll");
+    assert!(std::fs::OpenOptions::new().write(true).open(&copy).is_err());
+    let mut dll = std::fs::read(source.join("testplug.dll")).unwrap();
+    dll.push(0);
+    std::fs::write(source.join("testplug.dll"), &dll).unwrap();
+
+    // The changed plugin waits to be allowed, then the new one runs.
+    ps.reload_all(&[plugins.clone()], &[]);
+    assert!(ps.loaded.is_empty() && ps.not_running[0].unapproved == Some(true));
+    approval::user_approve(&config, &source, &approval::hash_folder(&source).unwrap()).unwrap();
+    ps.set_enabled("test.ok", true).unwrap();
+    assert_eq!(std::fs::read(&copy).unwrap(), dll);
+
+    // Allowed by a version that made no copies: runs without asking again.
+    ps.set_enabled("test.ok", false).unwrap();
+    std::fs::remove_dir_all(config.join("approved-plugins")).unwrap();
+    ps.reload_all(&[plugins.clone()], &[]);
+    assert!(ps.loaded.len() == 1 && copy.exists());
+
+    // Off before the end: the DLLs of running plugins stay loaded as Asprena closes.
+    ps.set_enabled("test.ok", false).unwrap();
+    drop(ps);
+    std::fs::remove_dir_all(&base).unwrap();
+}

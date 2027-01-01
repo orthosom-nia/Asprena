@@ -20,13 +20,14 @@
 //!
 //! - Revoking (settings page, admin mode) asks UAC once and deletes the copy.
 //!
-//! In normal mode a plugin also runs only once the user allowed it, but there
-//! is no copy and no UAC: the user's config folder keeps `plugin-approvals.toml`
-//! (id, folder, SHA-256, what it asks for), and a plugin whose files changed
-//! waits to be allowed again. This is not a security boundary (any program the
-//! user runs can change that file, or run code itself); it lets the user see
-//! what a new or changed plugin may do before it runs. Plugins beside the exe
-//! (shipped with Asprena) run as they are.
+//! In normal mode a plugin also runs only once the user allowed it, without UAC:
+//! the user's config folder keeps `plugin-approvals.toml` (id, folder, SHA-256,
+//! what it asks for) and the copies, `approved-plugins\<id>\files`, and a plugin
+//! whose files changed waits to be allowed again. This is not a security boundary
+//! (any program the user runs can change those, or run code itself); it lets the
+//! user see what a new or changed plugin may do before it runs. It runs from a
+//! copy only so that a plugin behaves the same in both modes. Plugins beside the
+//! exe (shipped with Asprena) run as they are.
 
 use std::io::Read;
 use std::os::windows::fs::{MetadataExt, OpenOptionsExt};
@@ -42,6 +43,8 @@ pub const APPROVE_ARG: &str = "--approve-plugin";
 pub const REVOKE_ARG: &str = "--revoke-plugin";
 /// Normal mode's approvals, in the config folder.
 const USER_FILE: &str = "plugin-approvals.toml";
+/// Where the copies are: in the install folder (admin mode) or the config folder.
+const COPIES: &str = "approved-plugins";
 
 const MAX_FILES: usize = 2000;
 const MAX_BYTES: u64 = 256 << 20;
@@ -87,7 +90,7 @@ pub enum Check {
 /// `C:\Program Files\Asprena\approved-plugins` (the real Program Files,
 /// from the system, not from an environment variable).
 pub fn root() -> Result<PathBuf> {
-    Ok(crate::install::install_dir()?.join("approved-plugins"))
+    Ok(crate::install::install_dir()?.join(COPIES))
 }
 
 /// True when `dir` is inside the real Program Files (only admins can change it).
@@ -161,22 +164,66 @@ pub fn load_user_records(config_dir: &Path) -> Vec<Record> {
 }
 
 /// Normal mode: whether the plugin in `source` (id `id`) was allowed as it is now,
-/// using already-loaded `records` from [`load_user_records`].
-pub fn user_check_with(records: &[Record], source: &Path, id: &str) -> Check {
+/// using already-loaded `records` from [`load_user_records`]. A copy that is not there
+/// (allowed by an older version, or cleaned up) is made again.
+pub fn user_check_with(config_dir: &Path, records: &[Record], source: &Path, id: &str) -> Check {
     let Some(r) = records.iter().find(|r| r.id == id) else { return Check::NotApproved };
     if !same_path(&r.source, source) {
         return Check::NotApproved;
     }
-    match hash_folder(source) {
-        Ok(s) if s.sha256 == r.sha256 => Check::Approved(source.to_path_buf()),
-        _ => Check::Changed,
+    let ok = |d: &Path| hash_folder(d).is_ok_and(|s| s.sha256 == r.sha256);
+    if !ok(source) {
+        return Check::Changed;
+    }
+    let dir = config_dir.join(COPIES).join(id);
+    if !dir.exists() {
+        if let Err(e) = user_copy(config_dir, source, id, &r.sha256) {
+            log::warn!("plugin {id}: runs from its own folder, could not copy it: {e:#}");
+            return Check::Approved(source.to_path_buf());
+        }
+    }
+    let files = dir.join(FILES);
+    if ok(&files) { Check::Approved(files) } else { Check::Changed }
+}
+
+/// Normal mode: makes the copy of `source` that runs (in place of an older one), if it is
+/// still what `sha256` was taken of.
+fn user_copy(config_dir: &Path, source: &Path, id: &str, sha256: &str) -> Result<()> {
+    let root = config_dir.join(COPIES);
+    std::fs::create_dir_all(&root)?;
+    let staging = root.join(format!(".staging-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&staging);
+    let result = (|| {
+        if copy_folder(source, &staging.join(FILES))?.sha256 != sha256 {
+            bail!("the plugin changed after it was shown");
+        }
+        swap_in(&root, &staging, id)
+    })();
+    if result.is_err() {
+        let _ = std::fs::remove_dir_all(&staging);
+    }
+    result
+}
+
+/// Normal mode: deletes the copies of plugins whose folder is gone, and what a copy that
+/// was cut short left. (Should the folder come back, its copy is made again.)
+pub fn user_tidy(config_dir: &Path) {
+    let Ok(entries) = std::fs::read_dir(config_dir.join(COPIES)) else { return };
+    let records = read_user(config_dir);
+    for e in entries.flatten() {
+        let name = e.file_name();
+        let used = records.iter().any(|r| name == r.id.as_str() && Path::new(&r.source).join("plugin.toml").exists());
+        if !used {
+            if let Err(err) = std::fs::remove_dir_all(e.path()) {
+                log::warn!("could not remove {}: {err}", e.path().display());
+            }
+        }
     }
 }
 
 /// Normal mode: whether the plugin in `source` (id `id`) was allowed as it is now.
-/// `Approved` holds `source` itself.
 pub fn user_check(config_dir: &Path, source: &Path, id: &str) -> Check {
-    user_check_with(&read_user(config_dir), source, id)
+    user_check_with(config_dir, &read_user(config_dir), source, id)
 }
 
 /// Normal mode: allows the plugin in `source` as it was when `snap` was taken.
@@ -194,6 +241,7 @@ pub fn user_approve(config_dir: &Path, source: &Path, snap: &Snapshot) -> Result
     });
     all.sort_by(|a, b| a.id.cmp(&b.id));
     asprena_core::safefs::create_dir_all_guarded(config_dir, crate::elevation::is_elevated())?;
+    user_copy(config_dir, source, &m.id, &snap.sha256)?;
     let text = toml::to_string(&UserFile { plugin: all })?;
     asprena_core::safefs::write_replace_guarded(&config_dir.join(USER_FILE), text.as_bytes(), crate::elevation::is_elevated())?;
     Ok(())
@@ -465,53 +513,58 @@ pub fn run_approver(source: &str, expected: &str) -> Result<()> {
             layout: m.layout,
         };
         std::fs::write(staging.join(RECORD), toml::to_string(&record)?)?;
-        let target = root.join(&m.id);
-        let backup = match std::fs::symlink_metadata(&target) {
-            Ok(meta) => {
-                if meta.file_attributes() & ATTR_REPARSE != 0 || !meta.is_dir() {
-                    bail!("{} is not a plain folder", target.display());
-                }
-                let old = root.join(format!(".old-{}", std::process::id()));
-                match std::fs::symlink_metadata(&old) {
-                    Ok(om) => {
-                        if om.file_attributes() & ATTR_REPARSE != 0 || !om.is_dir() {
-                            bail!("{} is not a plain folder", old.display());
-                        }
-                        std::fs::remove_dir_all(&old)?;
-                    }
-                    Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
-                    Err(e) => return Err(e.into()),
-                }
-                std::fs::rename(&target, &old)?;
-                Some(old)
-            }
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
-            Err(e) => return Err(e.into()),
-        };
-        if let Err(e) = std::fs::rename(&staging, &target) {
-            if let Some(old) = backup {
-                if let Err(re) = std::fs::rename(&old, &target) {
-                    return Err(anyhow!(
-                        "replacing {} failed ({e}); restoring previous approval from {} also failed ({re})",
-                        target.display(),
-                        old.display()
-                    ));
-                }
-            }
-            return Err(e.into());
-        }
-        if let Some(old) = backup {
-            // Backup name starts with '.', which fails valid_id and is never loaded as a plugin.
-            if let Err(e) = std::fs::remove_dir_all(&old) {
-                log::warn!("approved {}, but could not remove old copy {}: {e}", m.id, old.display());
-            }
-        }
-        Ok(())
+        swap_in(&root, &staging, &m.id)
     })();
     if result.is_err() {
         let _ = std::fs::remove_dir_all(&staging);
     }
     result
+}
+
+/// Puts the finished copy `staging` in place as `root\<id>`, instead of the one there.
+fn swap_in(root: &Path, staging: &Path, id: &str) -> Result<()> {
+    let target = root.join(id);
+    let backup = match std::fs::symlink_metadata(&target) {
+        Ok(meta) => {
+            if meta.file_attributes() & ATTR_REPARSE != 0 || !meta.is_dir() {
+                bail!("{} is not a plain folder", target.display());
+            }
+            let old = root.join(format!(".old-{}", std::process::id()));
+            match std::fs::symlink_metadata(&old) {
+                Ok(om) => {
+                    if om.file_attributes() & ATTR_REPARSE != 0 || !om.is_dir() {
+                        bail!("{} is not a plain folder", old.display());
+                    }
+                    std::fs::remove_dir_all(&old)?;
+                }
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+                Err(e) => return Err(e.into()),
+            }
+            std::fs::rename(&target, &old)?;
+            Some(old)
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+        Err(e) => return Err(e.into()),
+    };
+    if let Err(e) = std::fs::rename(staging, &target) {
+        if let Some(old) = backup {
+            if let Err(re) = std::fs::rename(&old, &target) {
+                return Err(anyhow!(
+                    "replacing {} failed ({e}); restoring previous approval from {} also failed ({re})",
+                    target.display(),
+                    old.display()
+                ));
+            }
+        }
+        return Err(e.into());
+    }
+    if let Some(old) = backup {
+        // Backup name starts with '.', which fails valid_id and is never loaded as a plugin.
+        if let Err(e) = std::fs::remove_dir_all(&old) {
+            log::warn!("approved {id}, but could not remove old copy {}: {e}", old.display());
+        }
+    }
+    Ok(())
 }
 
 /// Why the elevated part stopped is left beside the copies for the Asprena that asked: Explorer,
@@ -681,7 +734,13 @@ mod tests {
         assert!(matches!(user_check(&config, &plug, "a.b"), Check::NotApproved));
         let snap = hash_folder(&plug).unwrap();
         user_approve(&config, &plug, &snap).unwrap();
-        assert!(matches!(user_check(&config, &plug, "a.b"), Check::Approved(d) if d == plug));
+        // It runs from a copy, which is made again when it is missing.
+        let copy = config.join(COPIES).join("a.b").join(FILES);
+        for _ in 0..2 {
+            assert!(matches!(user_check(&config, &plug, "a.b"), Check::Approved(d) if d == copy));
+            assert_eq!(std::fs::read(copy.join("a.dll")).unwrap(), b"one");
+            std::fs::remove_dir_all(config.join(COPIES)).unwrap();
+        }
         // Another id, or the same id in another folder, is not allowed by it.
         assert!(matches!(user_check(&config, &plug, "other"), Check::NotApproved));
         assert!(matches!(user_check(&config, &root, "a.b"), Check::NotApproved));
@@ -691,7 +750,23 @@ mod tests {
         let snap = hash_folder(&plug).unwrap();
         user_approve(&config, &plug, &snap).unwrap();
         assert!(matches!(user_check(&config, &plug, "a.b"), Check::Approved(_)));
+        assert_eq!(std::fs::read(copy.join("a.dll")).unwrap(), b"two");
         assert_eq!(read_user(&config).len(), 1);
+        // A plugin that wrote into its own folder (the copy) waits too, as in admin mode.
+        std::fs::write(copy.join("log.txt"), b"x").unwrap();
+        assert!(matches!(user_check(&config, &plug, "a.b"), Check::Changed));
+        user_approve(&config, &plug, &snap).unwrap();
+        assert!(!copy.join("log.txt").exists());
+        // The copy goes with the plugin's folder, and comes back with it.
+        std::fs::create_dir_all(config.join(COPIES).join(".old-1")).unwrap();
+        user_tidy(&config);
+        assert!(copy.exists() && !config.join(COPIES).join(".old-1").exists());
+        let away = root.join("away");
+        std::fs::rename(&plug, &away).unwrap();
+        user_tidy(&config);
+        assert!(!config.join(COPIES).join("a.b").exists());
+        std::fs::rename(&away, &plug).unwrap();
+        assert!(matches!(user_check(&config, &plug, "a.b"), Check::Approved(d) if d == copy));
         let _ = std::fs::remove_dir_all(&root);
     }
 

@@ -704,8 +704,8 @@ impl Plugins {
         self.user_gate.as_ref().map(|g| g.0.as_path())
     }
 
-    /// Where to load the plugin in `dir` from: `dir` itself, or in admin mode
-    /// its approved copy. Err(changed) when it is not approved (or not allowed).
+    /// Where to load the plugin in `dir` from: its approved copy, or `dir` itself when it
+    /// needs no approval. Err(changed) when it is not approved (or not allowed).
     #[allow(clippy::result_unit_err)]
     pub fn load_dir_for(&self, dir: &Path, id: &str) -> std::result::Result<PathBuf, bool> {
         self.load_dir_for_with(dir, id, &mut None)
@@ -734,7 +734,7 @@ impl Plugins {
                     return Ok(dir.to_path_buf());
                 }
                 let records = user_records.get_or_insert_with(|| crate::approval::load_user_records(config));
-                crate::approval::user_check_with(records, dir, id)
+                crate::approval::user_check_with(config, records, dir, id)
             }
             (None, None) => return Ok(dir.to_path_buf()),
         };
@@ -749,6 +749,9 @@ impl Plugins {
     /// found twice keeps the first). Plugins in `disabled` are found but not loaded.
     /// Problems with one plugin are logged and kept in `not_running`.
     pub fn load_dirs(&mut self, dirs: &[PathBuf], disabled: &[String]) {
+        if let (None, Some((config, _))) = (&self.admin, &self.user_gate) {
+            crate::approval::user_tidy(config);
+        }
         let mut user_records = None;
         for dir in dirs {
             let Ok(entries) = std::fs::read_dir(dir) else { continue };
@@ -798,7 +801,7 @@ impl Plugins {
                         Err(e) => Err(e).context("plugin.toml"),
                     }
                 } else {
-                    // Admin mode approved copy: always read plugin.toml from the approved copy.
+                    // An approved copy: always read plugin.toml from the approved copy.
                     self.load(&from)
                 };
                 match load_res {
@@ -900,13 +903,11 @@ impl Plugins {
         // A full path: the search flags below need one (a relative plugin folder in the
         // settings would otherwise fail).
         let dll = std::path::absolute(dir.join(&manifest.dll)).with_context(|| format!("{}", dir.display()))?;
-        // What the DLL needs comes from its own folder first. Admin mode: then System32
-        // only. Otherwise: then the app's folder and System32 (main.rs), never the
-        // current folder or PATH.
+        // What the DLL needs comes from its own folder, then System32, in both modes: never
+        // from the app's folder, the current folder or PATH.
         const SEARCH_DLL_LOAD_DIR: u32 = 0x100;
         const SEARCH_SYSTEM32: u32 = 0x800;
-        const SEARCH_DEFAULT_DIRS: u32 = 0x1000;
-        let flags = SEARCH_DLL_LOAD_DIR | if self.admin.is_some() { SEARCH_SYSTEM32 } else { SEARCH_DEFAULT_DIRS };
+        let flags = SEARCH_DLL_LOAD_DIR | SEARCH_SYSTEM32;
         let lib = {
             // Attribute crashes during DllMain(DLL_PROCESS_ATTACH) and static init
             // (including dependency DLLs loaded by it) to this plugin.
