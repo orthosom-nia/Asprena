@@ -4,8 +4,8 @@
 
 ### VR から、出なくていい。
 
-[![安定版をダウンロード](https://img.shields.io/badge/%E3%83%80%E3%82%A6%E3%83%B3%E3%83%AD%E3%83%BC%E3%83%89-%E5%AE%89%E5%AE%9A%E7%89%88-e8385a?style=for-the-badge&labelColor=1f1b24)](https://github.com/orthosom-nia/Asprena/releases/latest)
-[![ベータ版をダウンロード](https://img.shields.io/badge/%E3%83%80%E3%82%A6%E3%83%B3%E3%83%AD%E3%83%BC%E3%83%89-%E3%83%99%E3%83%BC%E3%82%BF%E7%89%88-4c566a?style=for-the-badge&labelColor=1f1b24)](https://github.com/orthosom-nia/Asprena/releases)
+[![安定版をダウンロード](https://img.shields.io/github/v/release/orthosom-nia/Asprena?label=%E5%AE%89%E5%AE%9A%E7%89%88%E3%82%92%E3%83%80%E3%82%A6%E3%83%B3%E3%83%AD%E3%83%BC%E3%83%89&style=for-the-badge&labelColor=1f1b24&color=e8385a)](https://github.com/orthosom-nia/Asprena/releases/latest/download/Asprena-windows-x64.zip)
+[![ベータ版をダウンロード](https://img.shields.io/static/v1?label=%E3%83%99%E3%83%BC%E3%82%BF%E7%89%88%E3%82%92%E3%83%80%E3%82%A6%E3%83%B3%E3%83%AD%E3%83%BC%E3%83%89&message=v0.1.0-beta.2&style=for-the-badge&labelColor=1f1b24&color=4c566a)](https://github.com/orthosom-nia/Asprena/releases/download/v0.1.0-beta.2/Asprena-0.1.0-beta.2-windows-x64.zip)
 
 <img src="docs/watch.png" alt="手首メニュー" width="300">
 
@@ -37,7 +37,7 @@ SteamVR の中に、PC の画面・手首メニュー・キーボードを出す
 - [SteamVR](https://store.steampowered.com/app/250820/SteamVR/)
 - Pico・Quest（Touch）・Index のコントローラー。ほか（Vive ワンドなど）は初期の割り当てがなく、SteamVR の設定で自分で割り当てる必要があります。
 
-1. [Releases](https://github.com/orthosom-nia/Asprena/releases) から zip をダウンロードして、展開します。
+1. 上のボタンか [Releases](https://github.com/orthosom-nia/Asprena/releases) から zip をダウンロードして、展開します。
 2. 中の `asprena.exe` を起動します。Windows の警告が出たら、「詳細情報」→「実行」を押します。
 3. SteamVR を起動して、ヘッドセットをかぶります。最初に、操作の説明が VR の中に出ます。
 4. 左手の **X** を 2 回押すと（Index は **A**）、PC の画面が目の前に出ます。
