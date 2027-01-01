@@ -12,7 +12,7 @@ pub const DEG: f32 = std::f32::consts::PI / 180.0;
 /// everything -- there is no identity fallback. Constructors that take
 /// outside data (pose_from_array) normalise; direct field writes are the
 /// caller's responsibility.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Pose {
     pub position: Vec3,
     pub rotation: Quat,
@@ -61,7 +61,7 @@ impl Pose {
 
 /// A flat rectangular panel in world space. Local +Z is the front normal,
 /// local +Y is up and local +X is right.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PanelPlane {
     pub pose: Pose,
     pub width_m: f32,
@@ -112,6 +112,24 @@ impl PanelPlane {
             distance: t,
             local: p,
         })
+    }
+
+    /// How much farther than `other` this is as seen from `eye` (metres, on average), where one
+    /// covers the other; None where neither does.
+    fn behind(&self, other: &PanelPlane, eye: Vec3) -> Option<f32> {
+        const AT: [f32; 5] = [-0.49, -0.25, 0.0, 0.25, 0.49];
+        let (mut sum, mut n) = (0.0, 0);
+        for on in [self, other] {
+            for (x, y) in AT.iter().flat_map(|x| AT.map(|y| (*x, y))) {
+                let to = on.pose.transform_point(Vec3::new(x * on.width_m, y * on.height_m, 0.0)) - eye;
+                let dir = to.normalize_or_zero();
+                if let (Some(a), Some(b)) = (self.intersect(eye, dir), other.intersect(eye, dir)) {
+                    sum += a.distance - b.distance;
+                    n += 1;
+                }
+            }
+        }
+        (n > 0).then(|| sum / n as f32)
     }
 
     /// Curved overlay: a cylinder segment of radius r = width / (2π·c) whose
@@ -501,6 +519,39 @@ impl ClickStabilizer {
     }
 }
 
+/// The order to draw panels in (0 first, so at the bottom), as seen from `eye`: of two that
+/// overlap, the nearer one on top; as far away as each other, the later one. SteamVR goes by
+/// the order it is given, and by the distance of the centres only where that is the same: a
+/// large panel straight ahead would cover a small one in front of its edge.
+pub fn draw_order(panels: &[PanelPlane], eye: Vec3) -> Vec<u32> {
+    /// Less than this (metres) is as far away.
+    const SAME: f32 = 0.02;
+    // For each panel, the ones that must be drawn before it.
+    let mut under = vec![0u64; panels.len()];
+    for j in 1..panels.len().min(64) {
+        for i in 0..j {
+            match panels[i].behind(&panels[j], eye) {
+                Some(d) if d < -SAME => under[i] |= 1 << j,
+                Some(_) => under[j] |= 1 << i,
+                None => {}
+            }
+        }
+    }
+    let mut order = vec![0; panels.len()];
+    let mut left: Vec<usize> = (0..panels.len()).collect();
+    for place in 0..panels.len() as u32 {
+        let waiting = left.iter().filter(|i| **i < 64).fold(0u64, |m, i| m | 1 << i);
+        let far = |i: usize| panels[i].pose.position.distance_squared(eye);
+        // Panels that cover each other in a ring: the farthest goes first.
+        let next = left.iter().position(|&i| under[i] & waiting == 0)
+            .or_else(|| (0..left.len()).max_by(|&a, &b| far(left[a]).total_cmp(&far(left[b]))));
+        if let Some(k) = next {
+            order[left.remove(k)] = place;
+        }
+    }
+    order
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -570,6 +621,29 @@ mod tests {
         assert!((hit.uv.x - 0.5).abs() < 1e-5);
         assert!((hit.uv.y - 0.5).abs() < 1e-5);
         assert!((hit.distance - 2.0).abs() < 1e-5);
+    }
+
+    #[test]
+    fn the_panel_in_front_is_drawn_on_top() {
+        let eye = Vec3::new(0.0, 1.6, 0.0);
+        let flat = |x: f32, y: f32, z: f32, w: f32| PanelPlane::new(Pose::new(Vec3::new(x, y, z), Quat::IDENTITY), w, w * 0.5625);
+        let large = flat(0.0, 1.6, -1.0, 2.0);
+        // In front of the large one's edge, though its centre is farther away.
+        let small = flat(0.7, 1.3, -0.9, 0.5);
+        assert!(small.pose.position.distance(eye) > large.pose.position.distance(eye));
+        assert_eq!(draw_order(&[large, small], eye), [0, 1]);
+        assert_eq!(draw_order(&[small, large], eye), [1, 0]);
+        // Added later, but put behind.
+        assert_eq!(draw_order(&[large, flat(0.7, 1.3, -1.2, 0.5)], eye), [1, 0]);
+        // As far away as each other: the later one on top.
+        assert_eq!(draw_order(&[large, flat(0.1, 1.6, -0.995, 2.0)], eye), [0, 1]);
+        assert_eq!(draw_order(&[flat(0.1, 1.6, -0.995, 2.0), large], eye), [0, 1]);
+        // Curved, side by side, many, none.
+        assert_eq!(draw_order(&[flat(0.7, 1.3, -0.8, 0.5), large.with_curvature(0.1)], eye), [1, 0]);
+        assert_eq!(draw_order(&[flat(-2.0, 1.6, -1.0, 0.5), flat(2.0, 1.6, -1.5, 0.5)], eye), [0, 1]);
+        let stack: Vec<_> = (0..32).map(|i| flat(0.0, 1.6, -1.0 - i as f32 * 0.05, 0.6)).collect();
+        assert_eq!(draw_order(&stack, eye), (0..32).rev().collect::<Vec<u32>>());
+        assert!(draw_order(&[], eye).is_empty());
     }
 
     #[test]

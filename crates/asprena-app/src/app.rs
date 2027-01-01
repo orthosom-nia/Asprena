@@ -179,6 +179,8 @@ pub struct App {
     pub prof: crate::profile::Profile,
     pub last_sources: Instant,
     sources_shown: bool,
+    /// When a closed window was last looked for (see `find_closed_windows`).
+    looked_for_windows: Instant,
     pub last_desktop: Instant,
     pub toggle_tap: DoubleTap,
     /// When a button that can open something was last down (see `loop_fps`).
@@ -245,7 +247,7 @@ pub struct App {
     /// The UAC helper (installed separately), and the panel added for a
     /// prompt when no visible panel shows its monitor.
     uac: crate::uac::UacClient,
-    uac_panel: Option<String>,
+    pub(crate) uac_panel: Option<String>,
     /// Which plugin opened each plugin panel, by panel name: a re-open
     /// under a name in use is an update only from the same plugin.
     plugin_panel_owners: HashMap<String, String>,
@@ -349,6 +351,7 @@ impl App {
             prof: crate::profile::Profile::from_env(),
             last_sources: Instant::now(),
             sources_shown: true,
+            looked_for_windows: Instant::now(),
             last_desktop: Instant::now(),
             toggle_tap: DoubleTap::new(cfg.input.double_press_ms),
             pressed_at: None,
@@ -1247,6 +1250,34 @@ impl App {
         }
     }
 
+    /// A panel whose window was closed shows it again once its program has opened it anew.
+    fn find_closed_windows(&mut self) {
+        #[cfg(windows)]
+        {
+            if self.looked_for_windows.elapsed() < Duration::from_secs(2) {
+                return;
+            }
+            self.looked_for_windows = Instant::now();
+            for i in 0..self.state.cfg.panels.len() {
+                let p = &self.state.cfg.panels[i];
+                // A plugin sees to its own panels.
+                if p.temporary || !self.state.panel_on_show(i) || self.capture.error(&p.id).is_none() || !crate::capture::window_gone(&p.source) {
+                    continue;
+                }
+                let taken: Vec<u64> = self.state.cfg.panels.iter().filter_map(|p| match p.source {
+                    CaptureSource::Window { hwnd, .. } => Some(hwnd),
+                    _ => None,
+                }).collect();
+                let Some(found) = crate::capture::window_again(&p.source, &taken) else { continue };
+                log::info!("the window of {} is open again", p.id);
+                if let CaptureSource::Window { hwnd, .. } = &mut self.state.cfg.panels[i].source {
+                    *hwnd = found;
+                }
+                self.state.mark_dirty();
+            }
+        }
+    }
+
     fn poll_capture(&mut self) {
         // Panels only show in VR: without SteamVR no screen or window is captured
         // (the captures start again when SteamVR connects).
@@ -1301,6 +1332,7 @@ impl App {
                 (false, Some(_)) => {}
             }
         }
+        self.find_closed_windows();
         let panels = &self.state.panels;
         let held = |i: usize| panels.get(i).is_none_or(|p| p.hidden_since.is_none_or(|t| now.duration_since(t) < crate::deck::LET_GO_AFTER));
         let cfg = &self.state.cfg;

@@ -8,7 +8,7 @@ use std::process::{Child, Command};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{Duration, Instant};
 
-use asprena_app::capture::{CaptureFrame, CaptureManager};
+use asprena_app::capture::{window_again, window_gone, CaptureFrame, CaptureManager};
 use asprena_core::config::{CaptureSource, PanelConfig};
 use windows::core::{w, HSTRING};
 use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, WPARAM};
@@ -306,4 +306,36 @@ fn quits_a_running_asprena() {
     let open = std::fs::OpenOptions::new().append(true).open(&exe);
     println!("exe can be written: {:?}", open.as_ref().map(|_| ()));
     assert!(open.is_ok());
+}
+
+/// A program that was closed and started again: its new window is found, and shows.
+#[test]
+#[ignore]
+fn a_window_opened_again_is_found() {
+    let p = Program::start("again");
+    let mut panel = p.panel("winapp.exe");
+    let mut m = CaptureManager::new(device());
+    assert!(run(&mut m, &panel, true, 1000).0 > 5);
+    drop(p);
+    let _ = run(&mut m, &panel, true, 500);
+    assert!(m.error("p").is_some() && window_gone(&panel.source));
+    assert_eq!(window_again(&panel.source, &[]), None, "not open yet");
+
+    let p = Program::start("again");
+    // Longer than a failed capture waits: the old handle never works again.
+    let (n, _) = run(&mut m, &panel, true, 5500);
+    println!("the old handle: {n} pictures, {:?}", m.error("p"));
+    assert!(n == 0 && m.error("p").is_some());
+    let new = p.hwnd.0 as u64;
+    let t = Instant::now();
+    let found = window_again(&panel.source, &[]);
+    println!("looked for it in {:?}", t.elapsed());
+    assert_eq!(found, Some(new));
+    assert_eq!(window_again(&panel.source, &[new]), None, "another panel has it");
+    if let CaptureSource::Window { hwnd, .. } = &mut panel.source {
+        *hwnd = new;
+    }
+    let (n, _) = run(&mut m, &panel, true, 1000);
+    println!("found: {n} pictures, {:?}", m.error("p"));
+    assert!(n > 5 && m.error("p").is_none());
 }
