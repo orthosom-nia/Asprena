@@ -221,6 +221,22 @@ mod tests {
     }
 
     #[test]
+    fn light_accents_keep_contrast_on_the_light_ground() {
+        // for_light aims at a luminance of about 0.26 rather than capping it
+        // exactly; what matters is that the result still stands out from the
+        // light ground (WCAG non-text contrast of 3:1). The last colour is
+        // the brightest result over the whole RGB cube, off the grid.
+        let grid = (0..=255).step_by(17).flat_map(|r| {
+            (0..=255).step_by(17).flat_map(move |g| (0..=255).step_by(17).map(move |b| (r, g, b)))
+        });
+        for (r, g, b) in grid.chain([(224, 237, 250)]) {
+            let theme = Theme::from_mode(ThemeMode::Light, Accent::new(r, g, b), false);
+            let contrast = (theme.bg.luminance() + 0.05) / (theme.accent.luminance() + 0.05);
+            assert!(contrast >= 3.0, "{r},{g},{b}: {} contrast {contrast}", theme.accent.to_hex());
+        }
+    }
+
+    #[test]
     fn accents_can_be_read_on_dark() {
         for hex in ["#000000", "#101018", "#1a1a6e", "#400000", "#003300"] {
             let a = Accent::from_hex(hex).unwrap().for_dark();
