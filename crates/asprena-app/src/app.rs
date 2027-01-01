@@ -273,6 +273,11 @@ impl App {
         );
         state.sources = capture.sources(cfg.capture.include_own_windows);
         state.tie_monitors();
+        // The version that runs first decides the kind of updates; a later one does not change it.
+        if state.cfg.general.update_channel.is_none() {
+            state.cfg.general.update_channel = Some(crate::update::channel(&state.cfg.general));
+            state.mark_dirty();
+        }
         state.platform.os = os_version();
         state.platform.gpu = "Direct3D 11".into();
         state.vr = VrStatus::Waiting;
@@ -1720,11 +1725,12 @@ impl App {
             UiAction::ResetConfig => {
                 // Everything back to defaults, plugins included (their
                 // disabled list is gone, so they are reloaded) -- except
-                // the tutorial, the changelog and the install notice, not shown again for a reset, and admin
-                // mode, which is more than a value (a task and a service).
+                // the tutorial, the changelog and the install notice, not shown again for a reset, the kind of
+                // updates, and admin mode, which is more than a value (a task and a service).
                 let (tutorial_done, admin) = (self.state.cfg.tutorial_done, self.state.cfg.general.run_as_admin);
                 let changelog_seen = std::mem::take(&mut self.state.cfg.changelog_seen);
                 let install_notice_closed = self.state.cfg.install_notice_closed;
+                let update_channel = self.state.cfg.general.update_channel;
                 self.pending_config_notice = None;
                 self.plugin_panel_owners.clear();
                 self.state.cfg = Config::default();
@@ -1732,6 +1738,7 @@ impl App {
                 (self.state.cfg.tutorial_done, self.state.cfg.general.run_as_admin) = (tutorial_done, admin);
                 self.state.cfg.changelog_seen = changelog_seen;
                 self.state.cfg.install_notice_closed = install_notice_closed;
+                self.state.cfg.general.update_channel = update_channel;
                 self.state.language = self.state.cfg.general.language;
                 self.state.selected_panel = None;
                 self.state.plugin_selected = None;

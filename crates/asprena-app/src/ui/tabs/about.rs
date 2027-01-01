@@ -75,8 +75,9 @@ fn updates(p: &mut Part, state: &mut AppState, theme: &Theme) {
     let busy = matches!(state.update, UpdateUi::Looking | UpdateUi::Getting | UpdateUi::Installing | UpdateUi::AfterVr(_));
     let before = Channel::or_of(state.cfg.general.update_channel, VERSION);
     let mut channel = before;
+    // No button back to a default: there is none but what the first version set.
     let options = [(Channel::Stable, state.t("update.stable")), (Channel::Beta, state.t("update.beta"))];
-    if p.only_if(!busy, |p| combo(p, theme, state.t("update.channel"), &mut channel, Channel::or_of(None, VERSION), &options)) && channel != before {
+    if p.only_if(!busy, |p| combo(p, theme, state.t("update.channel"), &mut channel, before, &options)) && channel != before {
         state.cfg.general.update_channel = Some(channel);
         state.mark_dirty();
         // What was found belongs to the other kind.

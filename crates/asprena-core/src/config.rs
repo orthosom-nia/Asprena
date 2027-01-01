@@ -508,7 +508,7 @@ pub struct GeneralConfig {
     pub check_at_sign_in: bool,
     /// Open what changed the first time a new version runs.
     pub show_changelog: bool,
-    /// None until chosen: the channel this version came from.
+    /// None until the first start, which sets the channel of the version that runs.
     pub update_channel: Option<crate::update::Channel>,
 }
 
