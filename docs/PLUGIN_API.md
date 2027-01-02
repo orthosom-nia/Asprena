@@ -77,7 +77,7 @@ const AspPlugin* asprena_plugin_entry(const AspHost* host, uint32_t abi_version)
 | | `settings_open` | Asprena の設定画面を目の前に出す |
 | 動作 | `action_register` | ボタンで動かす「動作」を登録する。割り当てはユーザーが変えられる |
 | 自分の画面 | `overlay_create`, `overlay_destroy`, `overlay_show` | 作る、消す、出す・隠す |
-| | `overlay_set_pixels` | RGBA の画像で描く |
+| | `overlay_set_pixels` | アルファを掛けた RGBA8 の画像で描く（左上から、行の間隔はバイト数で指定） |
 | | `overlay_get_d3d11_device`, `overlay_set_d3d11_texture` | D3D11 の画像で描く |
 | | `overlay_request_placement`, `overlay_get_placement`, `overlay_set_grabbable` | 置き場所と幅の希望、今の場所、掴めるようにする |
 | デスクトップ | `desktop_list_monitors`, `desktop_list_windows`, `desktop_window_title` | モニターとウィンドウの一覧、題名 |
