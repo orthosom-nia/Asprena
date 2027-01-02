@@ -92,7 +92,7 @@ pub fn parse_info(signed: &str) -> Option<Info> {
 }
 
 /// Text that can be a version, and so part of a file name and an address.
-fn is_version(v: &str) -> bool {
+pub fn is_version(v: &str) -> bool {
     v.len() <= 40 && newer(v, "0-0") && v.bytes().all(|b| b.is_ascii_alphanumeric() || b".-".contains(&b))
 }
 

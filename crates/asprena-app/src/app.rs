@@ -2508,28 +2508,28 @@ impl App {
         if let Some(UpdateLook { job, aim, before }) = self.update_look.take_if(|l| l.job.is_finished()) {
             self.desktop_dirty = true;
             self.state.update = match job.join() {
-                Ok(Ok(Some(info))) => {
-                    let had = matches!(&before, UpdateUi::Ready(v) | UpdateUi::AfterVr(v) if *v == info.version);
+                Ok(Ok(Some(version))) => {
+                    let had = matches!(&before, UpdateUi::Ready(v) | UpdateUi::AfterVr(v) if *v == version);
                     let ready = had || aim != UpdateAim::Tell;
-                    let news = if ready { !had } else { before != UpdateUi::Found(info.version.clone()) };
+                    let news = if ready { !had } else { before != UpdateUi::Found(version.clone()) };
                     if news && aim != UpdateAim::Install && crate::update::enabled() {
-                        log::info!("update: {} is out (downloaded: {ready})", info.version);
+                        log::info!("update: {} is out (downloaded: {ready})", version);
                         // The settings say so (ui/install.rs); a notification only where that was chosen.
                         if self.state.cfg.general.auto_update == Mode::Notify {
                             let words = if ready { "update.ready" } else { "update.found" };
-                            let line = self.state.t(words).replace("{}", &info.version);
+                            let line = self.state.t(words).replace("{}", &version);
                             self.state.toast(self.state.t("update.title"), line, asprena_core::notifications::NotificationKind::Info);
                         }
                         let general = &self.state.cfg.general;
                         if ready {
                             self.offer_update = !crate::update::by_itself(general, crate::elevation::is_elevated());
                         } else if self.vr.is_none() {
-                            if let Err(e) = crate::update::tell(general, &info.version) {
+                            if let Err(e) = crate::update::tell(general, &version) {
                                 log::warn!("update: no Windows notification: {e:#}");
                             }
                         }
                     }
-                    if ready { UpdateUi::Ready(info.version) } else { UpdateUi::Found(info.version) }
+                    if ready { UpdateUi::Ready(version) } else { UpdateUi::Found(version) }
                 }
                 Ok(Ok(None)) => UpdateUi::Latest,
                 Ok(Err(e)) => {
@@ -3216,7 +3216,7 @@ enum UpdateAim {
 
 /// A look for an update, on its own thread.
 struct UpdateLook {
-    job: std::thread::JoinHandle<anyhow::Result<Option<asprena_core::update::Info>>>,
+    job: std::thread::JoinHandle<anyhow::Result<Option<String>>>,
     aim: UpdateAim,
     /// Where updating stood when it began.
     before: crate::state::UpdateUi,

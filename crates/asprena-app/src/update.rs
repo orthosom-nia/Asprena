@@ -21,7 +21,7 @@ use std::time::{Duration, Instant};
 use anyhow::{anyhow, bail, Context, Result};
 use asprena_core::config::{AppPaths, GeneralConfig};
 use asprena_core::install::{in_package, newer, Kind, HANDED_ARG, REQUIRED_ENTRIES};
-use asprena_core::update::{newest_in_feed, parse_info, split_signed, unhex, Channel, Info, Mode, INFO_NAME, RELEASE_ZIP};
+use asprena_core::update::{is_version, newest_in_feed, parse_info, split_signed, unhex, Channel, Info, Mode, INFO_NAME, RELEASE_ZIP};
 
 use crate::install;
 
@@ -100,48 +100,57 @@ fn read_info(signed: &str) -> Result<Info> {
     parse_info(signed).ok_or_else(|| anyhow!("the update's description could not be read"))
 }
 
-/// The description of the newest release of the channel, not checked yet.
-fn newest_text(channel: Channel, own: &str) -> Result<Option<String>> {
-    let text = if channel == Channel::Beta {
+/// The newest version of the channel, if newer than `own`. No file of a release is fetched for it:
+/// GitHub counts those downloads.
+fn newest_version(channel: Channel, own: &str) -> Result<Option<String>> {
+    if channel == Channel::Beta {
         let feed = get(&format!("{RELEASES}.atom"), 4 << 20)?.unwrap_or_default();
-        let Some(v) = newest_in_feed(&String::from_utf8_lossy(&feed), own) else { return Ok(None) };
-        get(&format!("{RELEASES}/download/v{v}/{INFO_NAME}"), 4096)?
-    } else {
-        get(&format!("{RELEASES}/latest/download/{INFO_NAME}"), 4096)?
-    };
-    Ok(text.map(String::from_utf8).transpose()?)
+        return Ok(newest_in_feed(&String::from_utf8_lossy(&feed), own));
+    }
+    let Some(page) = request(&format!("{RELEASES}/latest"), true)? else { return Ok(None) };
+    let address = page.address()?;
+    Ok(address.rsplit_once("/tag/v").map(|(_, v)| v).filter(|v| is_version(v) && channel.takes(v) && newer(v, own)).map(str::to_string))
 }
 
 /// Finds a version newer than this one and (with `download`) downloads it, in place of one
-/// downloaded before. None: this is the newest. Without a key the version found is only words for
-/// the screen: nobody vouches for it, and nothing is downloaded.
-pub fn look(channel: Channel, folder: &Path, download: bool) -> Result<Option<Info>> {
+/// downloaded before. None: this is the newest. Without `download` the version is only words for
+/// the screen: no signature was checked.
+pub fn look(channel: Channel, folder: &Path, download: bool) -> Result<Option<String>> {
     let _quiet = Background::begin();
-    let own = env!("CARGO_PKG_VERSION");
     tidy();
-    let Some(text) = newest_text(channel, own)? else { return Ok(None) };
-    let info = if enabled() { verify(&text, keys())? } else { read_info(split_signed(&text).map_or(text.as_str(), |(signed, _)| signed))? };
-    if !newer(&info.version, own) || !channel.takes(&info.version) {
-        return Ok(None);
+    let Some(version) = newest_version(channel, env!("CARGO_PKG_VERSION"))? else { return Ok(None) };
+    if download && enabled() {
+        get_update(&version, folder)?;
     }
-    if !download || !enabled() {
-        return Ok(Some(info));
-    }
+    Ok(Some(version))
+}
+
+/// Downloads `version` into `folder`, unless it is there already: its signed text, and the zip that names.
+fn get_update(version: &str, folder: &Path) -> Result<()> {
     let zip = folder.join(ZIP_NAME);
+    let have = |info: &Info| std::fs::File::open(&zip).is_ok_and(|have| copy_signed(&have, std::io::sink(), info).is_ok());
+    if kept_info(folder).is_some_and(|info| info.version == version && have(&info)) {
+        return Ok(());
+    }
+    let text = get(&format!("{RELEASES}/download/v{version}/{INFO_NAME}"), 4096)?.ok_or_else(|| anyhow!("the release has no {INFO_NAME}"))?;
+    let info = verify(std::str::from_utf8(&text)?, keys())?;
+    if info.version != version {
+        bail!("the text of {version} is that of {}", info.version);
+    }
     let elevated = crate::elevation::is_elevated();
     asprena_core::safefs::create_dir_all_guarded(folder, elevated)?;
     // Downloads that a closing Asprena cut short.
     for name in install::entries(folder)?.iter().filter(|n| n.starts_with(&format!("{ZIP_NAME}.tmp-"))) {
         let _ = std::fs::remove_file(folder.join(name));
     }
-    if !std::fs::File::open(&zip).is_ok_and(|have| copy_signed(&have, std::io::sink(), &info).is_ok()) {
+    if !have(&info) {
         // The file is replaced only once all of the new one is there and is the signed one.
         asprena_core::safefs::write_replace_guarded_with(&zip, elevated, |file| {
             fetch_zip(&info, file).map_err(|e| std::io::Error::other(format!("{e:#}")))
         })?;
     }
-    asprena_core::safefs::write_replace_guarded(&folder.join(INFO_NAME), text.as_bytes(), elevated)?;
-    Ok(Some(info))
+    asprena_core::safefs::write_replace_guarded(&folder.join(INFO_NAME), &text, elevated)?;
+    Ok(())
 }
 
 /// Whether an update goes in with nobody asked: chosen, and Windows would not ask either (`admin`).
@@ -154,10 +163,15 @@ pub fn channel(general: &GeneralConfig) -> Channel {
     Channel::or_of(general.update_channel, env!("CARGO_PKG_VERSION"))
 }
 
+/// What the signed text in `folder` says.
+fn kept_info(folder: &Path) -> Option<Info> {
+    let text = String::from_utf8(read_limited(&folder.join(INFO_NAME), 4096).ok()?).ok()?;
+    verify(&text, keys()).ok()
+}
+
 /// The version downloaded before, still newer than this one.
 pub fn downloaded(folder: &Path) -> Option<String> {
-    let text = String::from_utf8(read_limited(&folder.join(INFO_NAME), 4096).ok()?).ok()?;
-    let version = verify(&text, keys()).ok()?.version;
+    let version = kept_info(folder)?.version;
     newer(&version, env!("CARGO_PKG_VERSION")).then_some(version)
 }
 
@@ -176,13 +190,13 @@ pub fn at_sign_in(paths: &AppPaths, general: &GeneralConfig) -> Result<()> {
     }
     crate::logging::init(paths, general.log_level, general.write_logs);
     let folder = folder(paths);
-    let Some(info) = look(channel(general), &folder, general.auto_update.downloads())? else { return Ok(()) };
-    log::info!("update: {} is out (at sign-in)", info.version);
+    let Some(version) = look(channel(general), &folder, general.auto_update.downloads())? else { return Ok(()) };
+    log::info!("update: {} is out (at sign-in)", version);
     if !general.auto_update.downloads() {
-        return tell(general, &info.version);
+        return tell(general, &version);
     }
     std::fs::write(paths.config_dir.join(asprena_core::startup::UPDATE_MARK), b"")?;
-    if by_itself(general, general.run_as_admin) && failed(&folder).is_none_or(|(v, _)| v != info.version) {
+    if by_itself(general, general.run_as_admin) && failed(&folder).is_none_or(|(v, _)| v != version) {
         return crate::elevation::start_task();
     }
     Command::new(std::env::current_exe()?).spawn()?;
@@ -208,15 +222,15 @@ pub fn after_vr(paths: &AppPaths, general: &GeneralConfig) -> Result<()> {
     }
     crate::logging::init(paths, general.log_level, general.write_logs);
     let folder = folder(paths);
-    let Some(info) = look(channel(general), &folder, true)? else { return Ok(()) };
-    log::info!("update: {} downloaded (after SteamVR)", info.version);
+    let Some(version) = look(channel(general), &folder, true)? else { return Ok(()) };
+    log::info!("update: {} downloaded (after SteamVR)", version);
     // Started again meanwhile: that one finds it, and it goes in after the next time.
     if crate::platform::instance_answers(&own_dir()?) || crate::platform::session_ending() {
         return Ok(());
     }
     if by_itself(general, crate::elevation::is_elevated()) {
         // One that failed before is not tried again by itself.
-        if failed(&folder).is_none_or(|(v, _)| v != info.version) {
+        if failed(&folder).is_none_or(|(v, _)| v != version) {
             start(&folder, false, false)?;
         }
         return Ok(());
@@ -340,19 +354,39 @@ fn get(url: &str, limit: u64) -> Result<Option<Vec<u8>>> {
     Ok(fetch(url, limit, &mut out)?.then_some(out))
 }
 
-/// GET `url`, at most `limit` bytes, written to `to` a piece at a time. False: 404. Redirects
-/// from https stay on https.
-fn fetch(url: &str, limit: u64, to: &mut dyn Write) -> Result<bool> {
-    use windows::core::{w, HSTRING, PCWSTR};
-    use windows::Win32::Networking::WinHttp::*;
-    struct Handle(*mut std::ffi::c_void);
-    impl Drop for Handle {
-        fn drop(&mut self) {
-            unsafe {
-                let _ = WinHttpCloseHandle(self.0);
-            }
+/// A WinHTTP handle, closed when dropped.
+struct Handle(*mut std::ffi::c_void);
+
+impl Drop for Handle {
+    fn drop(&mut self) {
+        unsafe {
+            let _ = windows::Win32::Networking::WinHttp::WinHttpCloseHandle(self.0);
         }
     }
+}
+
+/// An answer (200) whose body was not read yet. Dropped in this order.
+struct Answer {
+    request: Handle,
+    _connection: Handle,
+    _session: Handle,
+}
+
+impl Answer {
+    /// The address that answered, after the redirects.
+    fn address(&self) -> Result<String> {
+        use windows::Win32::Networking::WinHttp::{WinHttpQueryOption, WINHTTP_OPTION_URL};
+        let mut url = [0u16; 2048];
+        let mut bytes = std::mem::size_of_val(&url) as u32;
+        unsafe { WinHttpQueryOption(self.request.0, WINHTTP_OPTION_URL, Some(url.as_mut_ptr().cast()), &mut bytes)? };
+        Ok(String::from_utf16_lossy(&url[..bytes as usize / 2]).trim_end_matches('\0').to_string())
+    }
+}
+
+/// Asks for `url` (`head`: without its body). None: 404. Redirects from https stay on https.
+fn request(url: &str, head: bool) -> Result<Option<Answer>> {
+    use windows::core::{w, HSTRING, PCWSTR};
+    use windows::Win32::Networking::WinHttp::*;
     let opened = |h: *mut std::ffi::c_void| if h.is_null() { Err(windows::core::Error::from_thread()) } else { Ok(Handle(h)) };
     let (secure, rest) = match url.strip_prefix("https://") {
         Some(rest) => (true, rest),
@@ -369,22 +403,30 @@ fn fetch(url: &str, limit: u64, to: &mut dyn Write) -> Result<bool> {
         let connection = opened(WinHttpConnect(session.0, &HSTRING::from(host), port, 0))?;
         let flags = if secure { WINHTTP_FLAG_SECURE } else { WINHTTP_OPEN_REQUEST_FLAGS(0) };
         let path = HSTRING::from(format!("/{path}"));
-        let request = opened(WinHttpOpenRequest(connection.0, w!("GET"), &path, PCWSTR::null(), PCWSTR::null(), std::ptr::null(), flags))?;
+        let request = opened(WinHttpOpenRequest(connection.0, if head { w!("HEAD") } else { w!("GET") }, &path, PCWSTR::null(), PCWSTR::null(), std::ptr::null(), flags))?;
         WinHttpSendRequest(request.0, None, None, 0, 0, 0)?;
         WinHttpReceiveResponse(request.0, std::ptr::null_mut())?;
         let (mut status, mut len) = (0u32, 4u32);
         let query = WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER;
         WinHttpQueryHeaders(request.0, query, PCWSTR::null(), Some(&mut status as *mut u32 as *mut _), &mut len, std::ptr::null_mut())?;
         match status {
-            200 => {}
-            404 => return Ok(false),
+            200 => Ok(Some(Answer { request, _connection: connection, _session: session })),
+            404 => Ok(None),
             _ => bail!("the server answered {status}"),
         }
+    }
+}
+
+/// GET `url`, at most `limit` bytes, written to `to` a piece at a time. False: 404.
+fn fetch(url: &str, limit: u64, to: &mut dyn Write) -> Result<bool> {
+    use windows::Win32::Networking::WinHttp::WinHttpReadData;
+    let Some(answer) = request(url, false)? else { return Ok(false) };
+    unsafe {
         let mut buf = vec![0u8; PIECE];
         let mut size = 0u64;
         loop {
             let mut got = 0u32;
-            WinHttpReadData(request.0, buf.as_mut_ptr().cast(), buf.len() as u32, &mut got)?;
+            WinHttpReadData(answer.request.0, buf.as_mut_ptr().cast(), buf.len() as u32, &mut got)?;
             if got == 0 {
                 return Ok(true);
             }
