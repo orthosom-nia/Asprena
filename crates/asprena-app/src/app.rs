@@ -483,7 +483,9 @@ impl App {
                     self.applied_auto_launch = Some(want);
                 }
                 self.reset_deck();
-                self.deck.splash = crate::deck::SPLASH_SECS;
+                if self.state.cfg.general.show_splash {
+                    self.deck.splash = crate::deck::SPLASH_SECS;
+                }
             }
             Err(e) => {
                 let msg = e.to_string();

@@ -23,6 +23,10 @@ pub fn general(p: &mut Part, state: &mut AppState, theme: &Theme) {
         if setting_toggle(p, theme, start, "", &mut state.cfg.general.start_with_steamvr, usual.start_with_steamvr) {
             state.mark_dirty();
         }
+        let splash = state.t("general.show_splash");
+        if setting_toggle(p, theme, splash, "", &mut state.cfg.general.show_splash, usual.show_splash) {
+            state.mark_dirty();
+        }
         // Only an installed copy may use admin mode:
         // elsewhere it is off, with the reason and the way out below it.
         let allowed = state.install.admin_allowed;

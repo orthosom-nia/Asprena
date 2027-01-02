@@ -496,6 +496,8 @@ impl NewPanelDefaults {
 pub struct GeneralConfig {
     pub language: Language,
     pub start_with_steamvr: bool,
+    /// The icon and the name for a moment when SteamVR starts.
+    pub show_splash: bool,
     pub minimize_to_tray: bool,
     pub close_to_tray: bool,
     /// Run elevated (through a Task Scheduler task) so admin windows take input,
@@ -517,6 +519,7 @@ impl Default for GeneralConfig {
         Self {
             language: Language::En,
             start_with_steamvr: true,
+            show_splash: true,
             minimize_to_tray: true,
             close_to_tray: true,
             run_as_admin: false,
@@ -1687,7 +1690,7 @@ fn salvage_config(table: &toml::Table, version: u32) -> (Config, Vec<String>) {
     if let Some(section) = section_table(table, "general", None, "", &mut dropped) {
         salvage_fields!(
             cfg.general, section, "general", &mut dropped,
-            language, start_with_steamvr, minimize_to_tray, close_to_tray,
+            language, start_with_steamvr, show_splash, minimize_to_tray, close_to_tray,
             run_as_admin, write_logs, log_level,
             auto_update, check_at_sign_in, show_changelog, update_channel
         );

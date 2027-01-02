@@ -782,8 +782,9 @@ impl App {
         // Also with the SteamVR menu open: it mostly is when SteamVR starts.
         if self.deck.splash > 0.0 && (self.vr_live() || self.render_without_vr) && !self.hmd_standby() && self.state.hmd_valid {
             self.deck.splash -= dt.min(0.1);
-            let world = self.follow_head(SurfaceId::Splash, Vec3::new(0.0, 0.0, -1.1), dt);
-            let (size, w) = (crate::ui::splash::SIZE, 0.5);
+            // Nearer than the SteamVR menu: it is drawn over the menu, so it must not be at or behind its depth.
+            let world = self.follow_head(SurfaceId::Splash, Vec3::new(0.0, 0.0, -0.8), dt);
+            let (size, w) = (crate::ui::splash::SIZE, 0.22);
             specs.push(SurfaceSpec {
                 id: SurfaceId::Splash,
                 key: "splash".into(),
